@@ -1,0 +1,17 @@
+# Chiavi e keystore didattici sono inclusi di proposito (vedi README).
+
+# Build Java (Maven)
+target/
+
+# File di editor e strumenti
+.vscode/
+.idea/
+HW2/.github/
+
+# File temporanei di Office e del sistema
+~$*
+Thumbs.db
+desktop.ini
+
+# Dipendenze Node degli script di _build
+node_modules/
