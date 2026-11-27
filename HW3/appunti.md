@@ -8,7 +8,7 @@
 0. [Scelte di progetto](#0-scelte-di-progetto)
 1. [Installazione di Apache e situazione di partenza](#1-installazione-di-apache-e-situazione-di-partenza)
 2. [HTTPS di base con i certificati dell'HW1](#2-https-di-base-con-i-certificati-dellhw1)
-3. Configurazione sicura secondo le linee guida (Apache, CIS, OWASP) – *in corso*
+3. Configurazione sicura secondo le linee guida (CIS Benchmark, con richiami ad Apache e OWASP) – *completata*
    - 3.A SSL/TLS
    - 3.B Web server
 4. Analisi e mitigazione delle vulnerabilità della versione installata – *da svolgere*
@@ -1215,124 +1215,222 @@ Con queste correzioni: `/`, `/index.html` e `/style.css` → `200`; `/backup.bak
 
 *Nota sulla 5.7.* L'esempio del CIS (`<LimitExcept GET POST OPTIONS>` con `Require all denied`, aggiunto sotto `Require all granted`) è stato provato in un container di test e **non ha effetto** in questa configurazione. Apache 2.4 combina le direttive `Require` della stessa cartella con un "OR" implicito (`RequireAny`): `Require all granted` vale per tutti i metodi e prevale, quindi un metodo escluso riceveva ancora `200`. La soluzione è far valere `Require all granted` **solo** per i metodi ammessi, mettendolo dentro `<Limit GET POST OPTIONS>`: le due regole riguardano così metodi diversi e non si sovrappongono. Nella prova, un metodo escluso riceve `403`. In alternativa il CIS propone `AllowMethods` (`mod_allowmethods`), che funziona ma richiede un modulo in più, segnato come sperimentale nella documentazione di Apache: è stato quindi preferito il metodo principale, che usa solo `mod_authz_core`, già caricato. `GET` comprende anche `HEAD`.
 
-#### Capitolo 8: prevenzione della fuga di informazioni (Information Leakage)
 
-Il capitolo 8 del CIS Apache HTTP Server 2.4 Benchmark riguarda le informazioni che Apache può rivelare attraverso le risposte HTTP e le pagine generate dal server. Esporre dettagli sulla versione, sulla configurazione o sulla struttura dei file può aiutare un attaccante a identificare il software utilizzato e a individuare vulnerabilità specifiche.
+#### Capitolo 6: log, monitoraggio e manutenzione
 
-I controlli riguardano le direttive `ServerTokens` e `ServerSignature`, la rimozione dei contenuti predefiniti di Apache e la configurazione dell'header `ETag`.
+Nel container Apache scrive i log su **stdout** (accessi) e **stderr** (errori), le destinazioni impostate dall'immagine ufficiale: `/proc/self/fd/1` e `/proc/self/fd/2`. Docker li raccoglie e si leggono con `docker logs apache-hw3`. È il modo standard di gestire i log nei container: conservarli, ruotarli e inoltrarli tocca alla piattaforma, cioè a Docker.
 
-##### 8.1 – Riduzione delle informazioni sulla versione del server (ServerTokens)
-
-Il CIS, nella raccomandazione 8.1, richiede di impostare `ServerTokens` su `Prod` o `ProductOnly`.
-
-Questa direttiva controlla le informazioni che Apache inserisce nell'header HTTP `Server`. Con la configurazione predefinita, il server può comunicare la propria versione e informazioni aggiuntive, come il sistema operativo e i moduli utilizzati. Questi dettagli possono aiutare un attaccante a individuare vulnerabilità note.
-
-Verifica iniziale:
+**Verifica CIS:**
 
 ```bash
-curl -I https://localhost:8443 --cacert ./certs/ca.crt
+grep -nE '^\s*(LogLevel|ErrorLog|CustomLog|TransferLog|LogFormat)' conf/httpd.conf conf/extra/httpd-ssl.conf
+docker inspect apache-hw3 --format '{{.HostConfig.LogConfig.Type}} {{.HostConfig.LogConfig.Config}}'
+docker exec apache-hw3 httpd -M 2>/dev/null | grep security2_module      # 6.6
 ```
 
-Prima della modifica, l'header riportava:
+| CIS (Level) | Perché | Riscontrato | Modifica |
+|---|---|---|---|
+| 6.1 livello e destinazione del log degli errori (1) | senza un livello di dettaglio adeguato non si vedono i segnali di un attacco (es. molte richieste di file inesistenti da parte di uno scanner) | `LogLevel warn`; `ErrorLog /proc/self/fd/2` nel server e nel virtual host HTTPS | `LogLevel notice core:info` (valore raccomandato dal CIS) |
+| 6.2 errori inviati a syslog (2) | un server di log centrale conserva i log anche se il server web viene compromesso o cancellato | errori su stderr, raccolti da Docker; nel laboratorio non c'è un server syslog | nessuna (non applicato). In produzione si userebbe il driver `syslog` di Docker (`logging: driver: syslog`) verso il server di log aziendale |
+| 6.3 log degli accessi completo (1) | per ricostruire un incidente servono chi, quando, cosa, esito, da dove arrivava (`Referer`) e con quale programma (`User-Agent`) | `CustomLog … common`: mancano `Referer` e `User-Agent`; nel virtual host HTTPS `TransferLog`, con il formato predefinito | formato `combined` (quello indicato dal CIS) nel server e nel virtual host HTTPS (`TransferLog` → `CustomLog /proc/self/fd/1 combined`) |
+| 6.4 conservazione e rotazione dei log (1) | senza rotazione i log crescono fino a riempire il disco (possibile DoS); senza conservazione non si possono indagare incidenti scoperti in ritardo | Docker usa il driver `json-file` **senza limiti**: il file cresce all'infinito | rotazione in `compose.yaml`: `max-size: "10m"`, `max-file: "5"`. Il CIS chiede di conservare almeno 13 settimane: la rotazione di Docker è per dimensione, non per tempo, quindi in produzione la conservazione si garantirebbe sul server di log centrale (6.2) |
+| 6.5 patch applicate (1) | le versioni vecchie hanno vulnerabilità note e pubbliche | Apache **2.4.49** (settembre 2021) e OpenSSL **1.1.1d**: molto obsoleti, con vulnerabilità note | nessuna in questa fase: la versione è stata scelta volutamente vecchia. Analisi delle vulnerabilità e aggiornamento nella **parte 4** |
+| 6.6 ModSecurity installato (2) | un *web application firewall* blocca attacchi noti (SQL injection, *path traversal*…) prima che arrivino all'applicazione | `security2_module` non caricato | nessuna in questa fase: ModSecurity non è incluso nell'immagine ufficiale `httpd` e andrebbe compilato per questa versione. Possibile mitigazione da valutare nella parte 4 |
 
-```http
-Server: Apache/2.4.49 (Unix) OpenSSL/1.1.1d
-```
-
-Per ridurre le informazioni esposte, in `conf/httpd.conf` è stata aggiunta la direttiva:
+**Modifiche:**
 
 ```apache
+# conf/httpd.conf
+LogLevel notice core:info                    # 6.1 (era: warn)
+CustomLog /proc/self/fd/1 combined           # 6.3 (era: common)
+
+# conf/extra/httpd-ssl.conf, virtual host HTTPS
+CustomLog /proc/self/fd/1 combined           # 6.3 (era: TransferLog /proc/self/fd/1)
+```
+
+```yaml
+# compose.yaml, servizio apache (6.4)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+```
+
+| Parte | Significato |
+|---|---|
+| `LogLevel notice core:info` | livello `notice` per tutti i moduli, `info` per il nucleo di Apache, che così registra anche le richieste di file inesistenti (`AH00128: File does not exist`) |
+| `combined` | il formato `common` più `"%{Referer}i" "%{User-Agent}i"`, già definito in `httpd.conf` con `LogFormat` |
+| `max-size: "10m"` | quando il log del container raggiunge 10 MB, Docker ne apre uno nuovo |
+| `max-file: "5"` | Docker tiene al massimo 5 file (50 MB in tutto) e cancella il più vecchio |
+
+**Nota sugli indirizzi dei client.** Con Docker Desktop tutte le richieste risultano provenire dal gateway della rete Docker (`172.18.0.1`), non dall'indirizzo reale del client: l'inoltro delle porte fa da intermediario. In produzione su Linux, con l'inoltro diretto, o dietro un *reverse proxy* con `X-Forwarded-For` (nota del CIS 6.3), si registrerebbe l'indirizzo reale.
+
+**Esito:** `httpd -t` → `Syntax OK`. Nei log compaiono le righe `[core:info] … AH00128: File does not exist: …/nonesiste.html` (6.1) e le righe di accesso in formato `combined`, per esempio `172.18.0.1 - - [27/Nov/2026:21:16:46 +0000] "GET / HTTP/1.1" 200 183 "https://referer.example/" "Browser di prova"` (6.3). `docker inspect` → `json-file map[max-file:5 max-size:10m]` (6.4). Capitolo 6 → **conforme** per 6.1, 6.3 e 6.4; 6.2 e 6.6 (Level 2) non applicati, con motivazione; 6.5 rimandata alla parte 4.
+
+Promemoria: le modifiche ai file in `conf/` richiedono `docker compose restart` (Apache legge la configurazione solo all'avvio); quelle a `compose.yaml` richiedono `docker compose up -d` (il container viene ricreato); quelle al `Dockerfile` richiedono `docker compose up -d --build`.
+
+#### Capitolo 8: prevenzione della fuga di informazioni (*Information Leakage*)
+
+Il capitolo riguarda le informazioni che Apache rivela nelle risposte HTTP e nelle pagine che genera. Versione del server, moduli e dettagli del file system aiutano un attaccante a riconoscere il software e a cercare vulnerabilità note per quella versione (*fingerprinting*).
+
+**Verifica CIS:**
+
+```bash
+grep -rniE '^\s*(ServerTokens|ServerSignature|FileETag|Alias\s+/icons)' conf --exclude-dir=original
+grep -nE 'httpd-(default|autoindex)\.conf' conf/httpd.conf
+curl -sI --cacert client/root_ca.crt --ssl-revoke-best-effort https://localhost:8443/ | grep -iE '^(server|etag):'
+curl -s --cacert client/root_ca.crt --ssl-revoke-best-effort https://localhost:8443/nonesiste.html    # pagina di errore: firma del server?
+```
+
+| CIS (Level) | Perché | Riscontrato | Modifica |
+|---|---|---|---|
+| 8.1 `ServerTokens` a `Prod` (1) | l'header `Server` con versione e moduli dice a un attaccante esattamente quali vulnerabilità cercare | nessuna `ServerTokens` attiva: vale il predefinito `Full` → `Server: Apache/2.4.49 (Unix) OpenSSL/1.1.1d`. La riga `ServerTokens Full` di `conf/extra/httpd-default.conf` non conta, perché il file non è incluso (riga 545 commentata) | `ServerTokens Prod` in `httpd.conf`: l'header diventa `Server: Apache` |
+| 8.2 `ServerSignature` disattivata (1) | la "firma" in fondo alle pagine generate da Apache (errori, elenchi di cartelle) riporta versione e nome del server | nessuna `ServerSignature` attiva: vale il predefinito `Off`; la pagina `404` non contiene la firma | nessuna (conforme) |
+| 8.3 contenuti predefiniti di Apache rimossi (2) | le icone predefinite (`/icons/`) rivelano che il server è Apache e da quale installazione proviene | l'alias `/icons/` esiste solo in `httpd-autoindex.conf`, non incluso (`#Include conf/extra/httpd-autoindex.conf`); `/icons/` → `404`; `mod_autoindex` disattivato (2.5) | nessuna (conforme) |
+| 8.4 `ETag` senza inode (2) | l'inode è un identificatore interno del file system: includerlo nell'`ETag` rivela dettagli del server (e in un gruppo di server dietro un bilanciatore produce `ETag` diversi per lo stesso file) | nessuna `FileETag`: vale il predefinito di Apache 2.4, `MTime Size`. L'header `ETag: "b7-66144582b6e14"` ha due parti, dimensione (`b7` = 183 byte) e data di modifica, senza inode | nessuna (conforme) |
+
+**Modifica** (`conf/httpd.conf`, a livello di server):
+
+```apache
+# CIS 8.1: l'header Server riporta solo il nome del prodotto
 ServerTokens Prod
 ```
 
-Con il valore `Prod`, Apache comunica soltanto il nome del prodotto, senza indicare versione, sistema operativo o moduli.
+| Valore di `ServerTokens` | Header `Server` |
+|---|---|
+| `Full` (predefinito) | `Apache/2.4.49 (Unix) OpenSSL/1.1.1d` |
+| `Prod` | `Apache` |
 
-##### 8.2 – Disattivazione della firma del server (ServerSignature)
+Il nome `Apache` resta visibile anche con `Prod`: nascondere del tutto il prodotto richiederebbe moduli esterni, e il CIS si limita a `Prod`. Resta inoltre la protezione principale: tenere il software aggiornato (6.5, parte 4).
 
-Il CIS, nella raccomandazione 8.2, richiede che `ServerSignature` non sia abilitata.
+**Esito:** `httpd -t` → `Syntax OK`; dopo il riavvio la risposta contiene `Server: Apache` (prima `Apache/2.4.49 (Unix) OpenSSL/1.1.1d`) ed `ETag: "b7-66144582b6e14"`, senza inode. Capitolo 8 → **conforme**.
 
-Questa direttiva controlla la visualizzazione delle informazioni sul server nelle pagine generate da Apache, ad esempio nelle pagine di errore o negli elenchi delle directory. Lasciare visibili queste informazioni può fornire ulteriori dettagli a chi analizza il server.
+*Provenienza della conformità di 8.2-8.4.* Il risultato viene dai valori predefiniti di Apache, non da modifiche fatte da altri. I commit del gruppo successivi al nostro (`git diff --stat 7e2c49b HEAD`) toccano solo `appunti.md` e una presentazione dell'HW1, nessun file in `conf/`, `docker/`, `htdocs/` o `compose.yaml`. Nella configurazione originale di Apache (`conf/original/`) le righe `Include` di `httpd-autoindex.conf` e `httpd-default.conf` erano già commentate, e non c'era nessuna `ServerSignature` o `FileETag` attiva.
 
-Il controllo richiede che la direttiva sia impostata su `Off` oppure che non sia presente, dato che il valore predefinito è già disattivato.
+#### Capitolo 9: mitigazione dei Denial of Service
 
-Per rendere esplicita la configurazione, in `conf/httpd.conf` è stata aggiunta:
+Ogni connessione aperta occupa un processo (o un thread) del server. Un attacco DoS molto diffuso apre molte connessioni e le tiene occupate il più a lungo possibile, inviando i dati lentissimamente (*Slowloris* per gli header, *Slow POST* per il corpo della richiesta), finché il server non ha più posti liberi per gli utenti veri. Il capitolo 9 chiede tempi di attesa brevi, così le connessioni inattive vengono chiuse presto.
 
-```apache
-ServerSignature Off
-```
-
-In questo modo Apache non aggiunge la propria firma alle pagine generate dal server.
-
-##### 8.3 – Rimozione dei contenuti predefiniti di Apache
-
-Il CIS, nella raccomandazione 8.3 (Level 2), richiede di rimuovere tutti i contenuti predefiniti di Apache, perché possono rivelare informazioni sull'installazione e facilitare il riconoscimento del server.
-
-Tra gli elementi da controllare ci sono le icone predefinite di Apache, normalmente raggiungibili tramite l'alias `/icons/`.
-
-Verifica della configurazione:
+**Verifica CIS:**
 
 ```bash
-grep -n "httpd-autoindex.conf" conf/httpd.conf
+grep -rniE '^\s*(Timeout|KeepAlive|MaxKeepAliveRequests|KeepAliveTimeout|RequestReadTimeout)\b' conf --exclude-dir=original
+grep -nE 'reqtimeout|httpd-default\.conf' conf/httpd.conf
 ```
 
-Nel file `httpd.conf` la direttiva che include `httpd-autoindex.conf` risulta già commentata:
+Le direttive compaiono solo in `conf/extra/httpd-default.conf`, che non è incluso (`#Include conf/extra/httpd-default.conf`, riga 545): nella configurazione attiva valgono quindi i **valori predefiniti** di Apache. `mod_reqtimeout` è caricato (riga 111).
+
+| CIS (Level) | Perché | Riscontrato | Modifica |
+|---|---|---|---|
+| 9.1 `Timeout` ≤ 10 (1) | è il tempo massimo di attesa del server per molte operazioni (ricezione dei dati, invio della risposta): con 60 secondi una connessione bloccata resta occupata a lungo | nessuna `Timeout` attiva: vale il predefinito **60** secondi | `Timeout 10` (valore del CIS) |
+| 9.2 `KeepAlive` attivo (1) | riusare la stessa connessione TCP per più richieste consuma meno risorse del server | non presente: predefinito `On` | nessuna (conforme) |
+| 9.3 `MaxKeepAliveRequests` ≥ 100 (1) | un numero di richieste per connessione troppo basso fa riaprire continuamente connessioni, con più carico | non presente: predefinito `100` | nessuna (conforme) |
+| 9.4 `KeepAliveTimeout` ≤ 15 (1) | quanto il server tiene aperta una connessione inattiva in attesa della richiesta successiva: più è lungo, più connessioni restano occupate senza fare nulla | non presente: predefinito `5` secondi | nessuna (conforme) |
+| 9.5 tempo massimo per gli header ≤ 40 (1) | contro *Slowloris*: un client che invia gli header un carattere alla volta occuperebbe la connessione all'infinito | `mod_reqtimeout` caricato, nessuna `RequestReadTimeout`: vale il predefinito `header=20-40,MinRate=500` (20 secondi, estendibili fino a 40 se il client invia almeno 500 byte/s) | nessuna (conforme, il CIS accetta il predefinito con il modulo caricato) |
+| 9.6 tempo massimo per il corpo ≤ 20 (1) | contro *Slow POST*: come 9.5, ma inviando lentamente il corpo della richiesta | predefinito `body=20,MinRate=500` | nessuna (conforme) |
+
+L'effetto di `mod_reqtimeout` si vedeva già nei log del capitolo 6: una riga `"-" 408 -` è una connessione aperta senza inviare alcuna richiesta, chiusa dal server con il codice **408 Request Timeout**.
+
+**Modifica** (`conf/httpd.conf`, a livello di server):
 
 ```apache
-#Include conf/extra/httpd-autoindex.conf
+# CIS 9.1: tempo massimo di attesa ridotto da 60 (predefinito) a 10 secondi
+Timeout 10
 ```
 
-L'alias `/icons/` è definito all'interno di quel file. Poiché il file non viene incluso nella configurazione attiva, l'alias non è attivo e le icone predefinite non sono raggiungibili tramite Apache.
+**Esito:** `httpd -t` → `Syntax OK`; `grep` → `conf/httpd.conf:613:Timeout 10` (la riga `Timeout 60` di `httpd-default.conf` è inattiva, perché il file non è incluso); HTTPS `200 OK`. Capitolo 9 → **conforme**.
 
-Non è stata quindi necessaria alcuna modifica: il controllo risulta già soddisfatto.
+#### Capitolo 10: limiti sulle richieste
 
-##### 8.4 – Esclusione degli inode dall'header ETag
+Una richiesta anomala (una riga lunghissima, centinaia di header, un corpo enorme) può servire a esaurire la memoria del server o a sfruttare un errore di un modulo o di un'applicazione che non si aspetta dati così grandi (per esempio un *buffer overflow*). I limiti del capitolo 10 fanno scartare queste richieste ad Apache prima che arrivino a chi le elaborerebbe.
 
-Il CIS, nella raccomandazione 8.4 (Level 2), richiede che l'header HTTP `ETag` non contenga il numero di inode dei file.
-
-L'ETag è un identificatore che Apache restituisce al client per riconoscere una determinata versione di una risorsa. Può essere utilizzato dal browser per verificare se un contenuto è cambiato e gestire la cache.
-
-Se l'ETag contiene anche il numero di inode del file, può rivelare informazioni sul file system del server. Per questo il CIS richiede di escludere il componente `inode`.
-
-Verifica della configurazione:
+**Verifica CIS:**
 
 ```bash
-grep -n "FileETag" conf/httpd.conf conf/extra/httpd-ssl.conf
+grep -rniE '^\s*LimitRequest' conf --exclude-dir=original       # nessun risultato
+head -c 200000 /dev/zero | curl -s --cacert client/root_ca.crt --ssl-revoke-best-effort -X POST --data-binary @- -o /dev/null -w '%{http_code}\n' https://localhost:8443/index.html
 ```
 
-Nella configurazione utilizzata non è presente una direttiva `FileETag`. Apache utilizza quindi il comportamento predefinito, basato su:
+Il secondo comando invia una richiesta `POST` con un corpo di 200 KB (200 000 byte a zero, generati da `head -c 200000 /dev/zero` e passati a `curl` con `--data-binary @-`, cioè "leggi i dati dallo standard input").
+
+| CIS (Level) | Perché | Riscontrato | Modifica |
+|---|---|---|---|
+| 10.1 `LimitRequestLine` ≤ 8190 (2) | la prima riga della richiesta (metodo, URL, versione) non deve poter essere lunghissima | direttiva assente; il predefinito è 8190, ma l'*Audit* CIS richiede che sia scritta nella configurazione | `LimitRequestLine 8190` |
+| 10.2 `LimitRequestFields` ≤ 100 (2) | limita il numero di header di una richiesta | assente (predefinito 100) | `LimitRequestFields 100` |
+| 10.3 `LimitRequestFieldSize` ≤ 8190 (2) | limita la lunghezza di ogni singolo header | assente (predefinito 8190) | `LimitRequestFieldSize 8190` |
+| 10.4 `LimitRequestBody` ≤ 102400 (2) | limita la dimensione del corpo della richiesta: senza limite un client può inviare gigabyte di dati | assente: il predefinito di Apache 2.4.49 è **0 = nessun limite**; un `POST` da 200 KB → `200` (accettato) | `LimitRequestBody 102400` (100 KB) |
+
+Per 10.1-10.3 il valore resta quello predefinito, ma diventa esplicito: il CIS lo richiede, così il limite non dipende da come è stato compilato Apache. La 10.4 invece cambia davvero il comportamento.
+
+**Modifica** (`conf/httpd.conf`, a livello di server):
 
 ```apache
-FileETag MTime Size
+# CIS 10.1-10.4: limiti sulla dimensione delle richieste
+LimitRequestLine 8190
+LimitRequestFields 100
+LimitRequestFieldSize 8190
+LimitRequestBody 102400
 ```
 
-I componenti sono:
-- `MTime`: data e ora dell'ultima modifica del file.
-- `Size`: dimensione del file.
-- `Inode`: identificatore interno del file system, che non deve essere incluso.
+| Direttiva | Limite | Risposta se superato |
+|---|---|---|
+| `LimitRequestLine 8190` | prima riga della richiesta lunga al massimo 8190 byte | `414 Request-URI Too Long` |
+| `LimitRequestFields 100` | al massimo 100 header | `400 Bad Request` |
+| `LimitRequestFieldSize 8190` | ogni header lungo al massimo 8190 byte | `400 Bad Request` |
+| `LimitRequestBody 102400` | corpo della richiesta di al massimo 100 KB | `413 Request Entity Too Large` |
 
-Non essendo presente `Inode`, la configurazione risulta conforme e non è stata necessaria alcuna modifica.
+Il limite di 100 KB riguarda anche il caricamento di file: per un sito con *upload* andrebbe alzato dove serve, per esempio solo nella cartella che li riceve.
 
-##### Verifica finale del capitolo 8
+**Esito:** `httpd -t` → `Syntax OK`; `grep` → le quattro direttive alle righe 616-619 di `httpd.conf`; `POST` da 200 KB → **`413`** (prima `200`), `POST` da 50 KB → `200`. Capitolo 10 → **conforme**.
 
-Dopo aver controllato la configurazione e riavviato il container, è stata verificata nuovamente la risposta HTTP:
+#### Capitoli 11-12: SELinux e AppArmor
+
+SELinux (capitolo 11, sistemi Red Hat) e AppArmor (capitolo 12, sistemi Debian/Ubuntu/SUSE) sono meccanismi del **sistema operativo** che confinano un processo: anche se Apache venisse compromesso, potrebbe accedere solo ai file e alle risorse previsti dal suo profilo (*Mandatory Access Control*). Le 7 raccomandazioni (11.1-11.4, 12.1-12.3) sono tutte di **Level 2**.
+
+**Verifica:**
 
 ```bash
-curl -I https://localhost:8443 --cacert ./certs/ca.crt
+docker info --format '{{.SecurityOptions}} {{.KernelVersion}}'
+docker inspect apache-hw3 --format 'AppArmor="{{.AppArmorProfile}}" Privileged={{.HostConfig.Privileged}}'
+MSYS_NO_PATHCONV=1 docker exec apache-hw3 sh -c 'cat /sys/module/apparmor/parameters/enabled; grep -E "^Seccomp|^CapEff" /proc/1/status'
 ```
 
-Output ottenuto:
-
-```http
-HTTP/1.1 200 OK
-Server: Apache
-Strict-Transport-Security: max-age=31536000
-Last-Modified: Tue, 24 Nov 2026 16:08:29 GMT
-ETag: "32-66107ebdb9857"
-Accept-Ranges: bytes
-Content-Length: 50
-Content-Type: text/html
+```
+[name=seccomp,profile=builtin name=cgroupns] 6.6.87.2-microsoft-standard-WSL2
+AppArmor="" Privileged=false
+N
+CapEff:	00000000a80425fb
+Seccomp:	2
 ```
 
-L'header `Server` ora riporta soltanto `Apache`, senza esporre la versione del server o quella di OpenSSL. L'header `ETag` continua a essere presente, ma viene generato senza includere l'inode.
+| Riscontrato | Significato |
+|---|---|
+| kernel `microsoft-standard-WSL2` | il container gira nella macchina virtuale Linux di Docker Desktop su Windows, non su un server Red Hat o Ubuntu configurabile |
+| AppArmor `N`, nessun profilo | AppArmor non è attivo nel kernel di Docker Desktop; anche SELinux non è attivo |
+| `Seccomp: 2` | è attivo il filtro **seccomp** predefinito di Docker (modalità *filter*): blocca le chiamate di sistema pericolose (per esempio caricare moduli del kernel o montare file system) |
+| `CapEff: 00000000a80425fb`, `Privileged=false` | il container ha solo l'insieme ridotto di *capabilities* predefinito di Docker, non i privilegi completi di root |
 
-**Esito del capitolo 8:** le raccomandazioni 8.1, 8.2, 8.3 e 8.4 risultano soddisfatte. Per i controlli 8.3 e 8.4 non sono state necessarie modifiche, perché la configurazione iniziale era già conforme.
+**Valutazione:** capitoli 11 e 12 → **non applicabili** in questo ambiente, perché il sistema operativo che esegue il container è quello di Docker Desktop, senza SELinux né AppArmor. Un confinamento analogo è dato dall'isolamento del container:
+
+- *namespace*: il container vede solo i suoi processi, la sua rete e i suoi file;
+- profilo **seccomp** e *capabilities* ridotte;
+- i processi che rispondono alle richieste girano come utente non privilegiato `apache` (capitolo 3);
+- configurazione e sito montati in **sola lettura** (3.6), chiave privata leggibile solo da root (7.3).
+
+Su un server Linux di produzione si applicherebbero i profili del CIS: SELinux in modalità *enforcing* con il tipo `httpd_t`, oppure un profilo AppArmor per Apache in modalità *enforce*. Docker applicherebbe inoltre il suo profilo AppArmor `docker-default` sugli host in cui AppArmor è attivo.
+
+#### Riepilogo della parte 3.B
+
+| Capitolo CIS | Esito | Modifiche principali |
+|---|---|---|
+| 1 pianificazione e installazione | conforme | nessuna |
+| 2 moduli | conforme | disattivati `authn_*`, `authz_*` non usati, `auth_basic`, `status`, `autoindex` |
+| 3 utenti e permessi | conforme | `Dockerfile`: utente di sistema `apache`, file `root:root`; `User/Group apache` |
+| 4 controllo degli accessi | conforme | nessuna |
+| 5 funzionalità e contenuti | conforme (5.15 con controllo equivalente) | `Options None`; pagina e script di esempio rimossi; metodi limitati; `TraceEnable off`; solo HTTP/1.1; blocco `.git`/`.svn` ed estensioni; richieste per IP rifiutate; header CSP, `Referrer-Policy`, `Permissions-Policy` |
+| 6 log | conforme per 6.1, 6.3, 6.4; 6.2 e 6.6 non applicati; 6.5 → parte 4 | `LogLevel notice core:info`; formato `combined`; rotazione dei log di Docker |
+| 8 fuga di informazioni | conforme | `ServerTokens Prod` |
+| 9 DoS | conforme | `Timeout 10` |
+| 10 limiti sulle richieste | conforme | `LimitRequestLine/Fields/FieldSize/Body` |
+| 11-12 SELinux/AppArmor | non applicabili (controlli equivalenti di Docker) | nessuna |
