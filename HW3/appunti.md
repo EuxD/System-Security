@@ -1,6 +1,6 @@
 # HW3 – Apache httpd con HTTPS e hardening del server: appunti di laboratorio
 
-> Base per la relazione finale. Ogni sezione contiene: obiettivo, comandi eseguiti, output reali, spiegazione e riferimenti (Apache, CIS, OWASP, CVE/CWE).
+> Base per la relazione finale. Parti 1-2: comandi eseguiti, output reali e spiegazioni. Parte 3 (hardening): per ogni capitolo del CIS Benchmark, cosa è stato riscontrato e le modifiche fatte.
 > Ambiente: Windows 11, Git Bash (MINGW64), Docker Desktop 28.5.1, immagine ufficiale **`httpd:2.4.49`** (Apache 2.4.49, settembre 2021), scelta volutamente vecchia e vulnerabile.
 
 ## Indice
@@ -942,7 +942,7 @@ In un ambiente reale si userebbe un certificato di una CA pubblica (es. Let's En
 
 ## 3. Configurazione sicura secondo le linee guida
 
-**Obiettivo:** applicare al server le raccomandazioni di configurazione sicura di Apache, del CIS Benchmark e di OWASP. Per ogni misura: raccomandazione di riferimento → verifica dello stato **prima** (problema dimostrato) → modifica → verifica **dopo**.
+**Obiettivo:** applicare al server le raccomandazioni di configurazione sicura del **CIS Benchmark**, il riferimento principale, con richiami alla documentazione Apache e a OWASP. Per ogni capitolo CIS si riportano: la verifica (*Audit*) del benchmark, cosa è stato **riscontrato** e le **modifiche** fatte (*Remediation*). Le raccomandazioni già soddisfatte sono indicate come conformi.
 
 **CIS Apache HTTP Server 2.4 Benchmark v2.4.0.** Le raccomandazioni sono raggruppate in 12 capitoli; ognuna ha un *profilo* (Level 1 = misure di base, con impatto minimo sul servizio; Level 2 = difesa più profonda, con possibile impatto), un tipo (*Automated* = verificabile in modo automatico, *Manual* = richiede una valutazione), una procedura di verifica (*Audit*) e una di correzione (*Remediation*).
 
@@ -960,191 +960,257 @@ In un ambiente reale si userebbe un certificato di una CA pubblica (es. Let's En
 | 10 | Limiti sulle richieste | 3.B |
 | 11, 12 | SELinux / AppArmor | da valutare: riguardano il sistema operativo host, non la configurazione di Apache |
 
-### 3.A SSL/TLS
+### 3.A SSL/TLS (CIS capitolo 7)
 
-Raccomandazioni del capitolo 7 del CIS Benchmark e stato di partenza (da completare man mano):
+**Strumento di verifica: sslscan.** È lo scanner indicato dal CIS nell'*Audit* delle raccomandazioni sui cifrari (7.5, 7.8, 7.12). Elenca protocolli, cifrari accettati, rinegoziazione, compressione e certificato. Per redirect e HSTS si usa `curl -I`, perché sslscan non legge gli header HTTP.
 
-| CIS | Raccomandazione | Stato prima | Stato dopo | Dove |
+```bash
+docker build -t sslscan:2.2.4 https://github.com/rbsec/sslscan.git#2.2.4
+docker run --rm --network container:apache-hw3 sslscan:2.2.4 --no-colour --ipv4 --show-certificate localhost:443 > scansioni/sslscan_dopo.txt
+```
+
+- L'immagine viene costruita dal repository ufficiale, alla release 2.2.4. sslscan include una propria copia di OpenSSL che supporta anche protocolli e cifrari vecchi: solo così può verificare se il server li accetta.
+- `--network container:apache-hw3` fa condividere a sslscan la rete del container di Apache: `localhost:443` è direttamente il server.
+- Risultati completi: `scansioni/sslscan_prima.txt` (prima delle modifiche) e `scansioni/sslscan_dopo.txt` (alla fine).
+
+Nota: dal 26/11/2026 il lavoro è nel repository GitHub del gruppo. Il container è stato ricreato dalla nuova cartella (`docker compose down` nella vecchia, `docker compose up -d` nella nuova), così i bind mount puntano al repository.
+
+| CIS | Perché | Riscontrato | Modifica | Esito |
 |---|---|---|---|---|
-| 7.1 | mod_ssl installato | conforme (attivato in 2.2) | conforme | 2.2 |
-| 7.2 | certificato valido e fidato | catena valida (2.5); emessa da CA privata, non fidata dal sistema (2.6) |  | 2.5, 2.6 |
-| 7.3 | chiave privata del server protetta | da verificare |  |  |
-| 7.4 | TLS 1.0 e TLS 1.1 disabilitati | **non conforme**: il server accetta TLS 1.0 e 1.1 (`SSLProtocol all -SSLv3`) | **conforme**: `SSLProtocol -all +TLSv1.2 +TLSv1.3`, TLS 1.0/1.1 rifiutati dal server | 3.1, 3.2 |
-| 7.5 | cifrari deboli disabilitati | da verificare |  |  |
-| 7.6 | rinegoziazione insicura disabilitata | da verificare |  |  |
-| 7.7 | compressione SSL disabilitata | `Compression: NONE` osservato in 2.5, da verificare in configurazione |  |  |
-| 7.8 | cifrari di media robustezza disabilitati | da verificare |  |  |
-| 7.9 | tutto il contenuto servito via HTTPS | non conforme: HTTP in chiaro attivo su 8080 (2.4) |  |  |
-| 7.10 | OCSP stapling abilitato | da valutare: la PKI dell'HW1 non ha un responder OCSP |  |  |
-| 7.11 | HSTS abilitato | da verificare |  |  |
-| 7.12 | solo cifrari con *forward secrecy* | da verificare |  |  |
+| 7.1 mod_ssl installato | senza mod_ssl Apache non parla HTTPS: tutto il traffico, comprese password e cookie, viaggia in chiaro | caricato (passo 2.2) | nessuna | conforme |
+| 7.2 certificato valido e fidato | il certificato firmato da una CA fidata permette al client di verificare che sta parlando con il server vero e non con un impostore (*man-in-the-middle*) | catena valida, emessa dalla CA privata dell'HW1 (2.5, 2.6) | nessuna: accettato per il laboratorio; in produzione servirebbe una CA pubblica | conforme per il laboratorio |
+| 7.3 chiave privata protetta (`root:root`, `0400`) | chi ottiene la chiave privata può fingersi il server e, con i cifrari senza *forward secrecy*, decifrare il traffico registrato. Solo root (il processo padre, all'avvio) deve poterla leggere | `server.key` con permessi `0777`: il bind mount da Windows non conserva i permessi Unix, e l'utente `daemon` dei processi di Apache poteva leggere la chiave | chiave spostata in `secrets/` e copiata in un volume Docker con `0400 root:root`, montato in `/usr/local/apache2/private`; `SSLCertificateKeyFile` aggiornato | conforme: `-r-------- root root`, `daemon` non legge la chiave |
+| 7.4 TLS 1.0 e 1.1 disabilitati | TLS 1.0 è vulnerabile a BEAST (cifrari CBC); TLS 1.0 e 1.1 non hanno cifrari AEAD e firmano l'handshake con MD5/SHA-1. Sono deprecati dalla RFC 8996 | accettati (`SSLProtocol all -SSLv3`) | `SSLProtocol -all +TLSv1.2 +TLSv1.3` | conforme: sslscan `TLSv1.0 disabled`, `TLSv1.1 disabled` |
+| 7.5 cifrari deboli disabilitati | i cifrari NULL non cifrano, gli aNULL non autenticano il server (*man-in-the-middle*), RC4 è rotto. Con `SSLHonorCipherOrder on` è il server a scegliere il cifrario, quindi un client (o un attaccante) non può imporne uno debole | nessun cifrario debole accettato (Apache esclude NULL e aNULL di default), ma `SSLCipherSuite` non conteneva `!NULL:!SSLv2:!aNULL` | esclusioni aggiunte (poi incluse nella stringa della 7.12); `SSLHonorCipherOrder on` già presente | conforme |
+| 7.6 rinegoziazione insicura disabilitata | con la rinegoziazione insicura (CVE-2009-3555) un attaccante in mezzo può inserire dati suoi all'inizio della sessione di un altro utente | `SSLInsecureRenegotiation` assente (predefinito `off`); sslscan: `Session renegotiation not supported` | nessuna | conforme |
+| 7.7 compressione disabilitata | se i dati vengono compressi prima di essere cifrati, la lunghezza del messaggio cifrato rivela informazioni sul contenuto: l'attacco CRIME la usa per ricostruire i cookie di sessione | `SSLCompression` assente (predefinito `off`); sslscan: `Compression disabled` | nessuna | conforme |
+| 7.8 cifrari di media robustezza (3DES, IDEA) disabilitati | cifrano blocchi di 64 bit: dopo qualche decina di GB con la stessa chiave compaiono blocchi cifrati uguali che rivelano parti del testo in chiaro (SWEET32, CVE-2016-2183) | nessuno accettato, ma in `SSLCipherSuite` mancava `!IDEA` | `!IDEA` aggiunto (poi incluso nella stringa della 7.12) | conforme: `sslscan … \| grep -cE 'IDEA\|DES'` → `0` |
+| 7.9 tutto il contenuto via HTTPS | in HTTP il browser non può autenticare il server né verificare che la pagina non sia stata modificata: chi sta in mezzo può leggere o alterare i contenuti | `http://localhost:8080/` restituiva la pagina del sito | `Redirect permanent / https://localhost:8443/` in un `<VirtualHost *:80>` in `httpd.conf` | conforme: HTTP risponde `301` verso HTTPS |
+| 7.10 OCSP stapling (Level 2) | permette al client di sapere se il certificato è stato revocato senza contattare la CA (più veloce, e la CA non vede quali siti visita l'utente) | il certificato non contiene un indirizzo OCSP: la PKI dell'HW1 non ha un servizio OCSP. Attivandolo, Apache registra gli errori AH02218 e AH02604 | nessuna | **non applicabile** |
+| 7.11 HSTS | con il solo redirect la **prima** richiesta HTTP parte in chiaro e può essere intercettata (*SSL stripping*). Con HSTS il browser, per `max-age` secondi, usa solo HTTPS con il sito | header `Strict-Transport-Security` assente | `Header always set Strict-Transport-Security "max-age=600"` in `httpd-ssl.conf`, a livello di server | conforme: header presente nelle risposte HTTPS |
+| 7.12 solo cifrari con *forward secrecy* (Level 2) | con lo scambio di chiavi RSA chi registra il traffico e in seguito ottiene `server.key` decifra **tutte** le sessioni passate. Con ECDHE/DHE ogni sessione usa chiavi temporanee poi cancellate | 17 cifrari TLS 1.2 con scambio di chiavi RSA (es. `AES256-GCM-SHA384`) | `SSLCipherSuite ECDHE:DHE:!NULL:!SSLv2:!RC4:!aNULL:!3DES:!IDEA` (valore del CIS) | conforme: cifrari TLS 1.2 da 46 a 29, nessuno con scambio RSA |
 
-Riferimenti OWASP per questa sezione: *Transport Layer Security Cheat Sheet*, *HTTP Strict Transport Security Cheat Sheet*, WSTG-CRYP-01 (*Testing for Weak Transport Layer Security*). Riferimento Apache: *SSL/TLS Strong Encryption: How-To* e documentazione di mod_ssl.
+**Configurazione risultante** (solo le righe modificate o aggiunte):
 
-#### 3.1 Protocolli TLS accettati: stato prima (CIS 7.4)
+```apache
+# conf/extra/httpd-ssl.conf
+SSLCipherSuite ECDHE:DHE:!NULL:!SSLv2:!RC4:!aNULL:!3DES:!IDEA           # 7.5, 7.8, 7.12
+SSLHonorCipherOrder on                                                  # 7.5 (già presente)
+SSLProtocol -all +TLSv1.2 +TLSv1.3                                      # 7.4
+Header always set Strict-Transport-Security "max-age=600"               # 7.11
+SSLCertificateKeyFile "/usr/local/apache2/private/server.key"           # 7.3
 
-**Obiettivo:** verificare quali versioni di TLS accetta il server, prima di modificare la configurazione.
+# conf/httpd.conf (in fondo)
+<VirtualHost *:80>                                                      # 7.9
+    ServerName localhost
+    Redirect permanent / https://localhost:8443/
+</VirtualHost>
+```
 
-**Perché:** la raccomandazione CIS 7.4 (*Ensure the TLSv1.0 and TLSv1.1 Protocols are Disabled*, Level 1) chiede che restino solo TLS 1.2 e TLS 1.3. TLS 1.0 è esposto all'attacco BEAST (2011) con i cifrari CBC; TLS 1.0 e 1.1 non hanno cifrari AEAD e usano per l'handshake hash deboli (MD5 e SHA-1). Le due versioni sono state dichiarate deprecate dall'IETF con la RFC 8996 (2021). La verifica (*Audit*) del CIS controlla la direttiva `SSLProtocol`; il valore di fabbrica di Apache è `SSLProtocol all`. Oltre a leggere la configurazione, si dimostra in pratica che il server accetta le versioni vecchie, come suggerisce anche OWASP WSTG-CRYP-01.
+```yaml
+# compose.yaml (7.3)
+    volumes:
+      - apache-hw3-key:/usr/local/apache2/private:ro
+volumes:
+  apache-hw3-key:
+    external: true
+```
 
-Client usato: `openssl version` → `OpenSSL 3.5.3 16 Sep 2025`.
+**Note:**
 
-**Comandi** (dalla cartella `HW3`):
+- **7.3, preparazione del volume.** Va fatta una volta su ogni PC, prima di `docker compose up -d`:
+  ```bash
+  docker volume create apache-hw3-key
+  MSYS_NO_PATHCONV=1 docker run --rm -v apache-hw3-key:/key -v "$(pwd -W)/secrets:/src:ro" httpd:2.4.49 install -o root -g root -m 0400 /src/server.key /key/server.key
+  ```
+  La chiave la legge il processo padre di Apache, che gira come root, all'avvio. I processi figli girano come `daemon` e rispondono alle richieste: se un attaccante ne prende il controllo, non può leggere la chiave.
+- **7.9.** Il redirect sta dentro `<VirtualHost *:80>` perché le direttive della configurazione generale vengono ereditate dai virtual host: un `Redirect` globale finirebbe anche nel sito HTTPS, che reindirizzerebbe verso se stesso all'infinito.
+- **7.11.** `max-age=600` è il valore del CIS, che ne richiede almeno 480. È volutamente breve: HSTS vale per tutto l'host `localhost`, su qualsiasi porta.
+- **7.12, verifica CIS.** `grep -E '^(Accepted|Preferred) +TLSv1\.2' scansioni/sslscan_dopo.txt | grep -vE ' (ECDHE|DHE)-'` deve restituire solo cifrari effimeri. Resta `TLS_DHE_RSA_WITH_SEED_CBC_SHA`, che è un cifrario DHE scritto con il nome IANA: un falso positivo del filtro.
+- **Oltre il CIS.** La stringa del CIS lascia attivi cifrari con *forward secrecy* ma non AEAD (CBC, CCM8, SEED). Il profilo *Intermediate* di Mozilla e l'OWASP *TLS Cheat Sheet* ammetterebbero solo AES-GCM e ChaCha20-Poly1305: è un possibile miglioramento.
+
+Riferimenti: CIS Apache 2.4 Benchmark v2.4.0, capitolo 7; documentazione di mod_ssl; OWASP *Transport Layer Security Cheat Sheet* e *HTTP Strict Transport Security Cheat Sheet*; WSTG-CRYP-01.
+
+### 3.B Configurazione del web server (CIS capitoli 1-6 e 8-10)
+
+Per ogni capitolo CIS: cosa è stato **riscontrato** con il comando di verifica (*Audit*) del benchmark e quali **modifiche** sono state fatte (*Remediation*). Le raccomandazioni già soddisfatte sono indicate come conformi, senza modifiche.
+
+#### Capitolo 1: pianificazione e installazione
+
+Nessuna modifica: raccomandazioni organizzative, già soddisfatte.
+
+| CIS | Raccomandazione | Esito |
+|---|---|---|
+| 1.1 | pianificazione prima dell'installazione | conforme: scelte documentate nella parte 0 |
+| 1.2 | server dedicato, senza altri servizi | conforme: il container esegue solo Apache |
+| 1.3 | installazione da binari ufficiali | conforme: immagine Docker ufficiale `httpd` |
+
+#### Capitolo 2: ridurre i moduli
+
+Ogni modulo caricato è codice in più che un attaccante può sfruttare: il CIS chiede di tenere solo quelli necessari.
+
+**Verifica CIS:** `docker exec apache-hw3 httpd -M 2>/dev/null | grep -E 'auth|ldap|log_config|dav|status|autoindex|proxy|userdir|info'`
+
+| CIS | Perché | Riscontrato | Modifica (`conf/httpd.conf`) |
+|---|---|---|---|
+| 2.1 solo i moduli di autenticazione necessari | meno moduli vuol dire meno "porte d'ingresso" e meno codice che può contenere vulnerabilità | caricati 7 moduli `authn_*`/`authz_*`/`auth_*`, ma il sito non usa autenticazione: serve solo `authz_core` (`Require all granted/denied`) | commentati i `LoadModule` di `authn_file`, `authn_core`, `authz_host`, `authz_groupfile`, `authz_user` (righe 69, 74-77) |
+| 2.2 modulo dei log abilitato | senza log non si possono rilevare né ricostruire gli attacchi | `log_config` caricato | nessuna (conforme) |
+| 2.3 WebDAV disabilitato | WebDAV permette di creare, modificare e cancellare file sul server tramite HTTP | non caricato | nessuna (conforme) |
+| 2.4 `mod_status` disabilitato | la pagina `/server-status` rivela richieste in corso, URL e indirizzi IP dei client | caricato | commentato `LoadModule status_module` (riga 178) |
+| 2.5 `mod_autoindex` disabilitato | nelle cartelle senza `index.html` mostra l'elenco dei file: un attaccante può trovare file non pensati per essere pubblici (backup, configurazioni) | caricato | commentato `LoadModule autoindex_module` (riga 179) |
+| 2.6 proxy disabilitati | un proxy configurato male può essere usato da terzi per attaccare altri sistemi nascondendosi dietro il server (*open proxy*) | non caricati | nessuna (conforme) |
+| 2.7 `mod_userdir` disabilitato | pubblica le cartelle personali degli utenti (`/~utente`) e rivela i nomi degli account | non caricato | nessuna (conforme) |
+| 2.8 `mod_info` disabilitato | la pagina `/server-info` mostra l'intera configurazione del server | non caricato | nessuna (conforme) |
+| 2.9 autenticazione Basic e Digest disabilitata | Basic invia le credenziali solo codificate in Base64 (leggibili da chiunque le intercetti); Digest usa MD5, ormai debole | `auth_basic` caricato, non usato | commentato `LoadModule auth_basic_module` (riga 85) |
+
+**Esito:** tra i moduli controllati restano solo `authz_core_module` e `log_config_module`; `httpd -t` → `Syntax OK`, il sito HTTPS risponde `200 OK`. Capitolo 2 → **conforme**.
+
+#### Capitolo 3: utenti, permessi e proprietà dei file
+
+Apache viene avviato come root, che serve per aprire le porte 80 e 443 e leggere la chiave, poi fa girare i processi che rispondono alle richieste con un utente non privilegiato. Il capitolo 3 controlla che quell'utente sia dedicato e innocuo, e che i file del server siano modificabili solo da root.
+
+**Verifica CIS** (comandi dell'*Audit*, eseguiti nel container con `MSYS_NO_PATHCONV=1 docker exec apache-hw3 …`):
 
 ```bash
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1 -brief </dev/null
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1 -cipher 'DEFAULT:@SECLEVEL=0' -brief </dev/null
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' -brief </dev/null
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1_2 -brief </dev/null
-grep -nE '^SSL(Protocol|CipherSuite|HonorCipherOrder|Compression|SessionTickets)' conf/extra/httpd-ssl.conf
+grep -iE '^(User|Group)' /usr/local/apache2/conf/httpd.conf; id apache    # 3.1
+grep '^apache:' /etc/passwd                                                # 3.2
+passwd -S apache                                                           # 3.3
+find /usr/local/apache2 \! -user root -ls                                  # 3.4
+find /usr/local/apache2 -path /usr/local/apache2/htdocs -prune -o \! -group root -ls   # 3.5
+find -L /usr/local/apache2 \! -type l -perm /o=w -ls                       # 3.6
+find -L /usr/local/apache2 \! -type l -perm /g=w -ls                       # 3.11
 ```
 
-| Opzione | Significato |
+| CIS | Perché | Riscontrato | Modifica |
+|---|---|---|---|
+| 3.1 Apache gira con un utente non root dedicato | i processi che rispondono alle richieste sono quelli esposti agli attacchi: devono avere meno privilegi possibile. Il CIS vieta `daemon`/`nobody`, perché sono condivisi con altri servizi: un attaccante otterrebbe anche l'accesso ai loro file | `User daemon`, `Group daemon` (righe 210-211); l'utente `apache` non esiste | creato l'utente di sistema `apache` (UID < 1000) nell'immagine; `User apache`, `Group apache` |
+| 3.2 l'utente di Apache non ha una shell valida | se qualcuno ottenesse le credenziali dell'account, non potrebbe aprire una sessione interattiva | `daemon` ha `/usr/sbin/nologin` | `apache` creato con shell `/usr/sbin/nologin` |
+| 3.3 l'utente di Apache è bloccato | un account senza password utilizzabile non può essere usato per accedere | `daemon` bloccato (`L`) | `apache` creato senza password, quindi bloccato (`L`) |
+| 3.4 i file di Apache appartengono a root | solo root deve poter cambiare programmi e configurazione: se i file appartenessero a un altro utente, chi lo controlla potrebbe modificarli | `/usr/local/apache2` di proprietà `www-data`, le icone di `504` (l'utente di chi ha creato l'archivio originale) | `chown -R root:root /usr/local/apache2` nell'immagine |
+| 3.5 il gruppo dei file è root | come 3.4, per i permessi di gruppo | gruppo `www-data` e `staff` sugli stessi file | come sopra |
+| 3.6 nessuno, oltre al proprietario, può scrivere | un file scrivibile da tutti può essere modificato da qualsiasi processo, compreso un processo di Apache compromesso | 36 file e cartelle con permessi `0777`, tutti dentro `conf` e `htdocs`: è l'effetto del bind mount da Windows (come per la 7.3) | nessuna: le due cartelle sono montate in **sola lettura** (`:ro`), quindi nessun processo del container può scriverci, nemmeno root (`touch` → `Read-only file system`). I permessi `0777` sono solo apparenti |
+| 3.7 cartella dei core dump protetta | un core dump contiene la memoria del processo, chiavi comprese | `CoreDumpDirectory` non impostata | nessuna (conforme) |
+| 3.8 file di lock protetto | un file di lock manipolabile può bloccare il server | `Mutex` non impostata: il meccanismo predefinito non usa file | nessuna (conforme) |
+| 3.9 file del PID protetto | chi può modificare il file con il PID può far inviare segnali (es. arresto) a un altro processo | `logs/httpd.pid` in `logs/`, cartella `root:root` `0755`, fuori dalla document root | nessuna (conforme) |
+| 3.10 file dello scoreboard protetto | lo scoreboard contiene lo stato dei processi figli | `ScoreBoardFile` non impostata (in memoria) | nessuna (conforme) |
+| 3.11 niente scrittura di gruppo sui file di Apache | come 3.6, per il gruppo | stessi 36 elementi del bind mount | nessuna: sola lettura, come 3.6 |
+| 3.12 niente scrittura del gruppo di Apache sulla document root | se il gruppo di Apache potesse scrivere in `htdocs`, un processo compromesso potrebbe modificare il sito (*defacement*) o caricare file malevoli | `htdocs` di gruppo root, montato in sola lettura | nessuna (conforme) |
+| 3.13 cartelle scrivibili per le applicazioni controllate | — | nessuna applicazione con cartelle scrivibili | nessuna (non applicabile) |
+
+**Modifiche.** L'immagine ufficiale va estesa con un `Dockerfile` (`HW3/docker/Dockerfile`):
+
+```dockerfile
+FROM httpd:2.4.49
+# CIS 3.1-3.3: utente di sistema dedicato, senza shell, con account bloccato
+RUN groupadd -r apache \
+ && useradd -r -g apache -d /var/www -s /usr/sbin/nologin apache
+# CIS 3.4-3.5: file di Apache di proprietà root:root
+RUN chown -R root:root /usr/local/apache2
+```
+
+| Istruzione | Significato |
 |---|---|
-| `-tls1`, `-tls1_1`, `-tls1_2` | il client propone **solo** quella versione di TLS |
-| `-cipher 'DEFAULT:@SECLEVEL=0'` | abbassa il livello di sicurezza del client al minimo. Da OpenSSL 3.0 il livello predefinito (1) vieta TLS 1.0/1.1, perché la loro firma dell'handshake usa MD5+SHA-1: senza questa opzione il client si rifiuta prima ancora di contattare il server. Serve a simulare un client vecchio o un attaccante |
-| `-brief` | stampa solo il riepilogo della connessione |
-| `</dev/null` | input vuoto: il client chiude subito dopo l'handshake |
-| `grep -nE '^SSL(...)'` | mostra, con il numero di riga, le direttive SSL attive (non commentate) del file |
+| `FROM httpd:2.4.49` | parte dall'immagine ufficiale usata finora |
+| `groupadd -r apache` | crea il gruppo `apache`; `-r` = gruppo di sistema |
+| `useradd -r -g apache -d /var/www -s /usr/sbin/nologin apache` | crea l'utente di sistema `apache` (`-r`: UID sotto 1000), nel gruppo `apache`, con cartella `/var/www` e senza shell. Senza password l'account è bloccato |
+| `chown -R root:root /usr/local/apache2` | rende root proprietario di tutti i file di Apache |
 
-**Output** (abbreviato alle righe significative):
+In `compose.yaml`, `image: httpd:2.4.49` diventa `build: ./docker` (con `image: apache-hw3:2.4.49-cis` come nome dell'immagine costruita). In `conf/httpd.conf`, `User daemon` e `Group daemon` diventano `User apache` e `Group apache`. Applicazione: `docker compose up -d --build`.
 
-```
-# 1) -tls1 senza SECLEVEL=0
-Connecting to 127.0.0.1
-A8770000:error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available:../openssl-3.5.3/ssl/statem/statem_lib.c:155:
+**Esito:** `User apache`/`Group apache`; `uid=999(apache)` (account di sistema, UID < 1000), shell `/usr/sbin/nologin`, account bloccato (`passwd -S` → `L`); `docker top`: processo padre `root`, figli con UID `999`; i `find` dei punti 3.4 e 3.5 non trovano file; `touch` in `conf` → `Read-only file system`; HTTPS `200 OK`. Capitolo 3 → **conforme**. Per il gruppo: dopo un `git pull` che modifica il `Dockerfile` serve `docker compose up -d --build`.
 
-# 2) -tls1 con SECLEVEL=0
-CONNECTION ESTABLISHED
-Protocol version: TLSv1
-Ciphersuite: ECDHE-RSA-AES256-SHA
-Peer certificate: C=IT, O=Homework System Security, CN=localhost
-Hash used: MD5-SHA1
-Signature type: rsa_pkcs1_md5_sha1
-Verification: OK
-Peer Temp Key: X25519, 253 bits
+#### Capitolo 4: controllo degli accessi
 
-# 3) -tls1_1 con SECLEVEL=0
-CONNECTION ESTABLISHED
-Protocol version: TLSv1.1
-Ciphersuite: ECDHE-RSA-AES256-SHA
-Hash used: MD5-SHA1
-Signature type: rsa_pkcs1_md5_sha1
-Verification: OK
+Nessuna modifica: la configurazione predefinita di Apache 2.4 è già conforme.
 
-# 4) -tls1_2
-CONNECTION ESTABLISHED
-Protocol version: TLSv1.2
-Ciphersuite: ECDHE-RSA-AES256-GCM-SHA384
-Hash used: SHA256
-Signature type: rsa_pss_rsae_sha256
-Verification: OK
-
-# grep
-52:SSLCipherSuite HIGH:MEDIUM:!MD5:!RC4:!3DES
-72:SSLHonorCipherOrder on
-79:SSLProtocol all -SSLv3
-```
-
-**Osservazioni:**
-
-| Osservazione | Significato |
-|---|---|
-| Comando 1: `no protocols available` | l'errore nasce nel **client** (`tls_setup_handshake`, nessun pacchetto inviato): è OpenSSL 3.5.3 che si rifiuta di usare TLS 1.0. Non dice nulla sul server |
-| Comandi 2 e 3: `CONNECTION ESTABLISHED` con TLSv1 e TLSv1.1 | **il server accetta TLS 1.0 e 1.1**: non conforme a CIS 7.4 |
-| `Ciphersuite: ECDHE-RSA-AES256-SHA` | cifrario AES in modalità **CBC** con MAC HMAC-SHA1 (non AEAD): è il tipo di cifrario su cui si basa BEAST in TLS 1.0 |
-| `Hash used: MD5-SHA1`, `rsa_pkcs1_md5_sha1` | in TLS 1.0/1.1 la firma dell'handshake usa una combinazione fissa di MD5 e SHA-1, entrambi considerati rotti per le collisioni |
-| Comando 4: TLS 1.2 con `ECDHE-RSA-AES256-GCM-SHA384`, `rsa_pss_rsae_sha256` | con TLS 1.2 si ottengono un cifrario AEAD (GCM) e una firma RSA-PSS con SHA-256: è il confronto con i comandi 2 e 3 |
-| `Verification: OK` in tutti i casi | la catena di certificati è valida: il problema è solo il protocollo, non il certificato |
-| riga 79 `SSLProtocol all -SSLv3` | `all` abilita tutte le versioni supportate (TLS 1.0, 1.1, 1.2, 1.3); `-SSLv3` toglie solo SSL 3.0. È la causa del problema |
-| righe 52 e 72 | `MEDIUM` nella lista dei cifrari e l'ordine dei cifrari saranno analizzati con le raccomandazioni 7.5, 7.8 e 7.12 |
-
-**Perché è un problema anche se i client moderni rifiutano TLS 1.0?** Il rifiuto del comando 1 protegge solo quel client. Il server deve imporre la regola per conto suo, perché:
-
-- client vecchi o configurati male (librerie datate, dispositivi IoT, sistemi non aggiornati) si collegherebbero con un protocollo debole senza che nessuno se ne accorga;
-- un attaccante usa il client che vuole: il comando 2 dimostra che basta un'opzione per ottenere una sessione TLS 1.0;
-- ogni versione in più è superficie d'attacco in più (attacchi di *downgrade* e falle specifiche dei protocolli vecchi), e gli scanner e gli standard di conformità (CIS, PCI DSS, RFC 8996) la segnalano come difetto.
-
-In sintesi: la sicurezza del canale va garantita dal lato server, senza contare sulle impostazioni del client.
-
-#### 3.2 Disabilitazione di TLS 1.0 e 1.1: correzione e stato dopo (CIS 7.4)
-
-**Obiettivo:** applicare la correzione (*Remediation*) della raccomandazione CIS 7.4 e verificare che il server rifiuti le versioni vecchie.
-
-**Modifica** in `conf/extra/httpd-ssl.conf`, riga 79:
-
-```diff
--SSLProtocol all -SSLv3
-+SSLProtocol -all +TLSv1.2 +TLSv1.3
-```
-
-| Parte | Significato |
-|---|---|
-| `-all` | parte da zero: disattiva tutte le versioni di SSL/TLS |
-| `+TLSv1.2 +TLSv1.3` | riattiva solo le due versioni ammesse dal CIS |
-
-È il valore richiesto dall'*Audit* della 7.4 ed è lo stesso proposto dal Mozilla SSL Configuration Generator (profilo *Intermediate*). TLS 1.3 richiede OpenSSL ≥ 1.1.1: il server usa la 1.1.1d (header `Server` al passo 2.4), quindi è supportato. Il commento di fabbrica sopra la riga dice già che dalla fine del 2016 dovrebbero restare solo TLS 1.2 e successivi: la configurazione predefinita contiene il consiglio, ma non lo applica.
-
-La riga 80 (`SSLProxyProtocol all -SSLv3`) non è stata modificata: riguarda le connessioni TLS che Apache apre **verso altri server** quando fa da reverse proxy (mod_proxy), funzione non attiva in questa configurazione.
-
-**Applicazione:**
+**Verifica CIS:** blocchi `<Directory>` e direttive di accesso nei file di configurazione attivi (`httpd.conf` e file inclusi):
 
 ```bash
-docker exec apache-hw3 httpd -t     # test della sintassi prima del riavvio
-docker compose restart              # riavvia il container: Apache rilegge la configurazione
+grep -nE '^\s*(<Directory|AllowOverride|Require)' conf/httpd.conf
+grep -rniE '^\s*(AllowOverrideList|Order|Allow\s+from|Deny\s+from)' conf --exclude-dir=original    # nessun risultato
 ```
 
-```
-[+] Restarting 1/1
- ✔ Container apache-hw3  Started
-```
+| CIS | Perché | Riscontrato | Esito |
+|---|---|---|---|
+| 4.1 accesso alla radice del file system negato per default | se un errore di configurazione (un `Alias`, un link simbolico) puntasse fuori dal sito, Apache non deve servire file di sistema come `/etc/passwd`: si nega tutto e si apre solo ciò che serve | `<Directory />` con `Require all denied` (righe 248-251) | conforme |
+| 4.2 accesso appropriato ai contenuti web | i permessi di accesso devono essere quelli voluti, espressi con la sintassi moderna `Require`, e non con `Order/Allow/Deny` (deprecata dalla 2.4) | `htdocs`: `Require all granted` (sito pubblico); nessuna direttiva `Order`/`Allow`/`Deny` | conforme |
+| 4.3 `AllowOverride None` sulla radice | con `AllowOverride` attivo un file `.htaccess` messo in una cartella potrebbe cambiare la configurazione del server (per esempio riabilitare opzioni disattivate) | `<Directory />` con un solo `AllowOverride none`; nessun `AllowOverrideList` | conforme |
+| 4.4 `AllowOverride None` su tutte le cartelle | come 4.3, per tutte le cartelle; inoltre Apache non deve cercare `.htaccess` a ogni richiesta | `AllowOverride None` anche su `htdocs` (riga 286) e `cgi-bin` (riga 399) | conforme |
 
-Il bind mount `:ro` non impedisce la modifica: il file si modifica sul PC, il container lo legge soltanto. Che la sintassi sia corretta lo conferma il fatto che il server risponde dopo il riavvio: con un errore di configurazione Apache non partirebbe e il container si fermerebbe.
+`conf/extra/httpd-userdir.conf` contiene `AllowOverride FileInfo AuthConfig Limit Indexes`, ma il file non è incluso in `httpd.conf` (riga `Include` commentata) e `mod_userdir` non è caricato (2.7): non fa parte della configurazione attiva.
 
-**Verifica dopo:**
+**Esito:** capitolo 4 → **conforme**, nessuna modifica.
+
+#### Capitolo 5: ridurre funzionalità, contenuti e opzioni
+
+Il capitolo ha 18 raccomandazioni. Le modifiche sono state applicate in cinque gruppi: **A** opzioni e contenuti predefiniti (5.1-5.6), **B** metodi e versioni di HTTP (5.7-5.9), **C** file sensibili (5.10-5.13), **D** indirizzi IP (5.14-5.15), **E** header di sicurezza (5.16-5.18).
+
+**Verifica CIS:** lettura dei blocchi `<Directory>` in `httpd.conf`, più richieste di prova al server:
 
 ```bash
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1 -cipher 'DEFAULT:@SECLEVEL=0' -brief </dev/null
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' -brief </dev/null
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1_2 -brief </dev/null
-openssl s_client -connect localhost:8443 -servername localhost -CAfile client/root_ca.crt -tls1_3 -brief </dev/null
-grep -n '^SSLProtocol' conf/extra/httpd-ssl.conf
+grep -nE '^\s*(<Directory|Options|TraceEnable|<Files|<LimitExcept|Listen)' conf/httpd.conf conf/extra/httpd-ssl.conf
+for u in /cgi-bin/printenv /cgi-bin/test-cgi /icons/ /manual/ /server-status; do curl -sk -o /dev/null -w "$u %{http_code}\n" https://localhost:8443$u; done
+curl -sk -X OPTIONS -D - -o /dev/null https://localhost:8443/ | grep -i allow     # metodi ammessi
+curl -sk -X TRACE -o /dev/null -w '%{http_code}\n' https://localhost:8443/       # TRACE
+curl -sk --http1.0 -o /dev/null -w '%{http_code}\n' https://localhost:8443/      # HTTP/1.0
+curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1:8443/                # richiesta per indirizzo IP
+```
+
+(`-k` salta la verifica del certificato: qui serve solo il codice di risposta.)
+
+**File di configurazione effettivamente caricati.** In `conf/extra/` ci sono molti file di esempio (`httpd-info.conf`, `httpd-manual.conf`, `httpd-userdir.conf`…), ma Apache legge solo `httpd.conf` e i file che questo include con una riga `Include` non commentata. Lo mostra `httpd -t -D DUMP_INCLUDES`:
+
+```bash
+docker exec apache-hw3 httpd -t -D DUMP_INCLUDES 2>/dev/null
 ```
 
 ```
-# TLS 1.0
-D4D80000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../openssl-3.5.3/ssl/record/rec_layer_s3.c:916:SSL alert number 70
-
-# TLS 1.1
-34500000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../openssl-3.5.3/ssl/record/rec_layer_s3.c:916:SSL alert number 70
-
-# TLS 1.2
-CONNECTION ESTABLISHED
-Protocol version: TLSv1.2
-Ciphersuite: ECDHE-RSA-AES256-GCM-SHA384
-Signature type: rsa_pss_rsae_sha256
-Verification: OK
-
-# TLS 1.3
-CONNECTION ESTABLISHED
-Protocol version: TLSv1.3
-Ciphersuite: TLS_AES_256_GCM_SHA384
-Hash used: SHA256
-Signature type: rsa_pss_rsae_sha256
-Verification: OK
-Peer Temp Key: X25519, 253 bits
-
-# grep
-79:SSLProtocol -all +TLSv1.2 +TLSv1.3
+Included configuration files:
+  (*) /usr/local/apache2/conf/httpd.conf
+    (542) /usr/local/apache2/conf/extra/httpd-ssl.conf
 ```
 
-**Osservazioni:**
+Sono attivi solo `httpd.conf` e `httpd-ssl.conf` (incluso alla riga 542). `httpd-info.conf`, che definisce le pagine `/server-status` e `/server-info`, esiste ma non è incluso (`#Include conf/extra/httpd-info.conf`, riga 522): il CIS 5.4 accetta proprio questa soluzione (*remove or comment out*).
 
-| Osservazione | Significato |
-|---|---|
-| TLS 1.0 e 1.1: `tlsv1 alert protocol version`, `SSL alert number 70` | il client (con `SECLEVEL=0`) ha davvero proposto la versione vecchia e il **server** ha risposto con l'allarme TLS 70 (*protocol_version*): "non supporto questa versione". L'errore è in `ssl3_read_bytes`, cioè il client lo ha **ricevuto**. Prima (3.1) l'errore `no protocols available` nasceva invece nel client |
-| TLS 1.2: invariato | la modifica non ha rotto i client moderni |
-| TLS 1.3: `TLS_AES_256_GCM_SHA384` | in TLS 1.3 il nome del cifrario non contiene lo scambio di chiavi: è sempre effimero (qui X25519), quindi la *forward secrecy* è garantita dal protocollo. Tutti i cifrari di TLS 1.3 sono AEAD |
-| grep: riga 79 | la direttiva corrisponde all'*Audit* del CIS |
+| CIS (Level) | Perché | Riscontrato | Modifica | Gruppo |
+|---|---|---|---|---|
+| 5.1 `Options None` sulla radice (1) | le opzioni della radice valgono per ogni cartella senza una configurazione propria: devono essere tutte spente | `<Directory />` senza `Options`: vale il predefinito (`FollowSymLinks`) | `Options None` in `<Directory />` | A |
+| 5.2 opzioni minime sulla document root (2) | `Indexes` mostra l'elenco dei file; `FollowSymLinks` fa seguire i link simbolici, che possono portare a file fuori dal sito (es. `/etc`) | `htdocs`: `Options Indexes FollowSymLinks` | `Options None` | A |
+| 5.3 opzioni minime sulle altre cartelle (2) | `Includes` (SSI) permette alle pagine di eseguire comandi sul server | `cgi-bin`: `Options None`; nessun `Includes` | nessuna (conforme) | — |
+| 5.4 contenuti predefiniti rimossi (1) | la pagina di benvenuto rivela che il server è un'installazione standard e aiuta a riconoscere software e versione; manuale e pagine di stato rivelano informazioni | (1) `index.html` è la pagina predefinita `It works!`; (2) manuale: non installato, perché l'immagine ufficiale non contiene `/usr/local/apache2/manual`, e `httpd-manual.conf` non è incluso (riga 528 commentata); (3-4) handler `server-status`/`server-info`: `httpd-info.conf` non incluso (riga 522) e moduli disattivati (2.4, 2.8); (5) nessun altro `SetHandler`. `/icons/`, `/manual/`, `/server-status` → `404` | solo il punto 1: `index.html` sostituito con una pagina del laboratorio. Gli altri punti sono già soddisfatti. Il comando di esempio del CIS `yum erase httpd-manual` vale per Red Hat, dove il manuale è un pacchetto separato: qui il sistema è Debian, non c'è `yum` e Apache è compilato in `/usr/local/apache2` | A |
+| 5.5 script `printenv` rimosso (2) | se eseguito, stampa le variabili d'ambiente del server (percorsi, versioni, configurazione) ed è vulnerabile a XSS | `/cgi-bin/printenv` → `200`: i CGI non sono attivi, quindi il server **restituisce il codice sorgente** dello script | file rimosso dall'immagine (`Dockerfile`) | A |
+| 5.6 script `test-cgi` rimosso (2) | come 5.5 | `/cgi-bin/test-cgi` → `200` (codice sorgente) | file rimosso dall'immagine | A |
+| 5.7 metodi HTTP limitati (2) | ammettere solo i metodi necessari riduce la superficie d'attacco: `PUT` e `DELETE` permetterebbero di caricare o cancellare file se un modulo (es. WebDAV) li abilitasse | `Allow: GET,POST,OPTIONS,HEAD,TRACE`; nessuna limitazione in configurazione | in `htdocs` e `cgi-bin`, `Require all granted` spostato dentro `<Limit GET POST OPTIONS>` e aggiunto `<LimitExcept GET POST OPTIONS>` con `Require all denied` (metodo principale del CIS, vedi nota) | B |
+| 5.8 `TRACE` disabilitato (1) | `TRACE` rimanda al client la richiesta ricevuta, header compresi: con il *Cross-Site Tracing* (XST) uno script può leggere i cookie, anche quelli `HttpOnly` | `TRACE` → `200` (segnalato anche da Nikto) | `TraceEnable off` | B |
+| 5.9 versioni vecchie di HTTP rifiutate (1) | HTTP/1.0 e 0.9 non hanno l'header `Host` e sono usati soprattutto da strumenti automatici e attacchi | richiesta HTTP/1.0 → `200` | `mod_rewrite` con regola che accetta solo HTTP/1.1 | B |
+| 5.10 accesso ai file `.ht*` negato (1) | `.htaccess` e `.htpasswd` contengono configurazione e hash di password | `<Files ".ht*">` con `Require all denied` (configurazione predefinita, equivalente a quella del CIS) | nessuna (conforme) | — |
+| 5.11 accesso ai file `.git` negato (1) | se un repository Git finisce nella document root, chiunque può scaricare codice sorgente e cronologia, compresi eventuali segreti | nessuna regola | `<FilesMatch "/\.git">` e `<DirectoryMatch "/\.git">` con `Require all denied` (valori del CIS), più una regola `mod_rewrite` di rinforzo (vedi nota) | C |
+| 5.12 accesso ai file `.svn` negato (1) | come 5.11, per Subversion | nessuna regola | `<FilesMatch "/\.svn">` con `Require all denied` (valore del CIS), più la stessa regola di rinforzo | C |
+| 5.13 solo le estensioni previste (2) | file dimenticati nella document root (`.bak`, `.old`, `.sql`, `.conf`) potrebbero essere scaricati: si ammettono solo i tipi previsti (lista bianca) | nessuna regola: ogni tipo di file è servito | `<FilesMatch "^.*$">` che nega tutto, poi `<FilesMatch>` che ammette solo le estensioni previste, con due adattamenti (vedi nota) | C |
+| 5.14 richieste per indirizzo IP rifiutate (2) | worm e scanner automatici cercano i server per indirizzo IP, mentre gli utenti veri usano il nome del sito (header `Host`) | `https://127.0.0.1:8443/` → `200` | regola `mod_rewrite` del CIS con `localhost` come nome atteso: `RewriteCond %{HTTP_HOST} !^localhost [NC]`, `RewriteCond %{REQUEST_URI} !^/error [NC]`, `RewriteRule ^.(.*) - [L,F]` | D |
+| 5.15 `Listen` con indirizzo IP esplicito (2) | ascoltare su tutte le interfacce espone il servizio anche su reti dove non dovrebbe esserlo | `Listen 80`, `Listen 443` senza indirizzo | nessuna: **controllo equivalente**. Nel container l'indirizzo della rete Docker può cambiare a ogni avvio, e `Listen 127.0.0.1` romperebbe l'inoltro delle porte di Docker. L'esposizione è limitata da `compose.yaml`, che pubblica le porte solo su `127.0.0.1` del PC (`docker port`: `80/tcp -> 127.0.0.1:8080`, `443/tcp -> 127.0.0.1:8443`): il server non è raggiungibile dalla rete locale | D |
+| 5.16 *framing* limitato (2) | contro il *clickjacking*: un sito malevolo potrebbe includere il nostro in un `iframe` invisibile e far cliccare l'utente | header assente (segnalato anche da Nikto) | `Header always append Content-Security-Policy "frame-ancestors 'self'"` | E |
+| 5.17 `Referrer-Policy` impostato (2) | l'header `Referer` può rivelare ad altri siti gli URL visitati, compresi parametri e token | header assente | `Header set Referrer-Policy "no-referrer"`: il CIS non fissa il valore ("appropriato") e rimanda a OWASP; `no-referrer` è il valore raccomandato dall'OWASP *Secure Headers Project* | E |
+| 5.18 `Permissions-Policy` impostato (2) | nega le funzioni del browser che il sito non usa: uno script o un `iframe` iniettato non potrebbe usarle | header assente | `Header set Permissions-Policy "geolocation=(), camera=(), microphone=()"`: `()` = funzione negata a tutti; il sito non usa nessuna delle tre | E |
 
-**Risultato:** CIS 7.4 → **conforme**.
+**Esito.**
+
+- **Gruppo A (5.1-5.6):** `Options None` su radice (riga 250), `htdocs` (280) e `cgi-bin` (401); nuova `index.html`; nel `Dockerfile` `RUN rm -f …/cgi-bin/printenv* …/cgi-bin/test-cgi`. Dopo `docker compose up -d --build`: `Syntax OK`, `/` → `200` con la nuova pagina, `/cgi-bin/printenv` e `/cgi-bin/test-cgi` → `404` → **conforme**.
+- **Gruppo B (5.7-5.9):** `<Limit>`/`<LimitExcept>` in `htdocs` e `cgi-bin`; `LoadModule rewrite_module`; `TraceEnable off`; regola `RewriteCond %{THE_REQUEST} !HTTP/1\.1$` → `RewriteRule .* - [F]` a livello di server, con `RewriteEngine On` e `RewriteOptions Inherit` nei due virtual host (le regole di `mod_rewrite` non vengono ereditate da sole). Verifica: `GET`/`POST`/`OPTIONS` → `200`, `PUT`/`DELETE` → `403`, `TRACE` → `405`, HTTP/1.0 → `403`, HTTP/1.1 → `200` → **conforme**. Nota: i commenti nei file di Apache sono validi solo su righe intere che iniziano con `#`; un `#` in fondo a una direttiva viene letto come argomento e dà errore di sintassi (AH00526).
+- **Gruppo C (5.10-5.13):** blocchi CIS per `.git` (5.11), `.svn` (5.12) ed estensioni ammesse (5.13), con le correzioni descritte nella nota sotto e la regola di rinforzo `RewriteRule "/\.(git|svn)(/|$)" - [F]`. Verifica: `index.html` → `200`, home `/` → `200`, `style.css` (estensione ammessa, file inesistente) → `404`, `backup.bak`, `.git/config`, `.git/nota.txt`, `.svn/entries`, `.htaccess` → `403`, `PUT` → `403` → **conforme**. Un `403` su un file inesistente conferma che la regola blocca la richiesta prima ancora di cercare il file.
+- **Gruppo D (5.14-5.15):** regola 5.14 a livello di server, ereditata dai virtual host grazie a `RewriteOptions Inherit`. Verifica: `https://localhost:8443/` → `200`, `https://127.0.0.1:8443/` → `403`, header `Host: sito-falso.example` → `403`. 5.15: porte pubblicate solo su `127.0.0.1` → **conforme** (5.15 tramite controllo equivalente).
+- **Gruppo E (5.16-5.18):** tre direttive `Header` a livello di server in `httpd.conf` (righe 603-607). Verifica con `curl -sI`: la risposta contiene `Content-Security-Policy: frame-ancestors 'self'`, `Referrer-Policy: no-referrer`, `Permissions-Policy: geolocation=(), camera=(), microphone=()`, oltre a `Strict-Transport-Security: max-age=600` (7.11) → **conforme**.
+
+**Capitolo 5 → conforme** (5.15 tramite controllo equivalente di Docker). Restano visibili negli header `Server: Apache/2.4.49 (Unix) OpenSSL/1.1.1d` ed `ETag`: sono trattati dal capitolo 8.
+
+*Nota sul gruppo C (5.11-5.13).* Gli esempi del CIS, applicati alla lettera, sono stati provati in un container di test con file finti (`.git/config`, `.git/nota.txt`, `.svn/entries`, `backup.bak`). Sono emersi tre problemi:
+
+| Problema | Causa | Soluzione |
+|---|---|---|
+| la home page `/` riceveva `403` | la richiesta di una cartella ha un nome file vuoto, che non corrisponde a nessuna estensione ammessa | nell'espressione delle estensioni ammesse tutto il gruppo è reso facoltativo, `^( … )?$`, così è ammesso anche il nome vuoto: Apache può poi servire `index.html` |
+| `PUT /index.html` tornava a `405` invece di `403` | il secondo blocco del CIS usa `Require all granted`, che per quei file sostituisce le regole sui metodi della 5.7 | al posto di `Require all granted` si usa `Require method GET POST OPTIONS`: accesso ammesso solo con i metodi della 5.7 |
+| `/.git/nota.txt` e `/.svn/nota.txt` ricevevano `200` | Apache applica le sezioni nell'ordine `<Directory>` → `<Files>` → `<Location>`: il blocco delle estensioni ammesse (`<FilesMatch>`) viene dopo il blocco di `.git` (`<DirectoryMatch>`) e lo annulla. Inoltre `<FilesMatch "/\.svn">` da solo non blocca nulla, perché `FilesMatch` confronta solo il nome del file, che non contiene mai `/` | regola di rinforzo `RewriteRule "/\.(git|svn)(/|$)" - [F]`: `mod_rewrite` agisce prima dei controlli di accesso, quindi non può essere annullata dalle sezioni `<Files>` |
+
+Con queste correzioni: `/`, `/index.html` e `/style.css` → `200`; `/backup.bak` e tutto ciò che sta sotto `.git` e `.svn` → `403`; `PUT`/`DELETE` → `403`. I blocchi richiesti dall'*Audit* del CIS sono tutti presenti.
+
+*Nota sulla 5.7.* L'esempio del CIS (`<LimitExcept GET POST OPTIONS>` con `Require all denied`, aggiunto sotto `Require all granted`) è stato provato in un container di test e **non ha effetto** in questa configurazione. Apache 2.4 combina le direttive `Require` della stessa cartella con un "OR" implicito (`RequireAny`): `Require all granted` vale per tutti i metodi e prevale, quindi un metodo escluso riceveva ancora `200`. La soluzione è far valere `Require all granted` **solo** per i metodi ammessi, mettendolo dentro `<Limit GET POST OPTIONS>`: le due regole riguardano così metodi diversi e non si sovrappongono. Nella prova, un metodo escluso riceve `403`. In alternativa il CIS propone `AllowMethods` (`mod_allowmethods`), che funziona ma richiede un modulo in più, segnato come sperimentale nella documentazione di Apache: è stato quindi preferito il metodo principale, che usa solo `mod_authz_core`, già caricato. `GET` comprende anche `HEAD`.
