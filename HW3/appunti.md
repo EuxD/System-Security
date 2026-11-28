@@ -1272,41 +1272,132 @@ Promemoria: le modifiche ai file in `conf/` richiedono `docker compose restart` 
 
 #### Capitolo 8: prevenzione della fuga di informazioni (*Information Leakage*)
 
-Il capitolo riguarda le informazioni che Apache rivela nelle risposte HTTP e nelle pagine che genera. Versione del server, moduli e dettagli del file system aiutano un attaccante a riconoscere il software e a cercare vulnerabilità note per quella versione (*fingerprinting*).
+Il capitolo 8 del CIS Apache HTTP Server 2.4 Benchmark riguarda le informazioni che Apache può rivelare attraverso le risposte HTTP e le pagine generate dal server. Esporre dettagli sulla versione, sulla configurazione o sulla struttura dei file può aiutare un attaccante a identificare il software utilizzato e a individuare vulnerabilità specifiche.
 
-**Verifica CIS:**
+I controlli riguardano le direttive `ServerTokens` e `ServerSignature`, la rimozione dei contenuti predefiniti di Apache e la configurazione dell'header `ETag`.
+
+##### 8.1 – Riduzione delle informazioni sulla versione del server (ServerTokens)
+
+Il CIS, nella raccomandazione 8.1, richiede di impostare `ServerTokens` su `Prod` o `ProductOnly`.
+
+Questa direttiva controlla le informazioni che Apache inserisce nell'header HTTP `Server`. Con la configurazione predefinita, il server può comunicare la propria versione e informazioni aggiuntive, come il sistema operativo e i moduli utilizzati. Questi dettagli possono aiutare un attaccante a individuare vulnerabilità note.
+
+Verifica iniziale:
 
 ```bash
-grep -rniE '^\s*(ServerTokens|ServerSignature|FileETag|Alias\s+/icons)' conf --exclude-dir=original
-grep -nE 'httpd-(default|autoindex)\.conf' conf/httpd.conf
-curl -sI --cacert client/root_ca.crt --ssl-revoke-best-effort https://localhost:8443/ | grep -iE '^(server|etag):'
-curl -s --cacert client/root_ca.crt --ssl-revoke-best-effort https://localhost:8443/nonesiste.html    # pagina di errore: firma del server?
+curl -I --cacert client/root_ca.crt https://localhost:8443
 ```
 
-| CIS (Level) | Perché | Riscontrato | Modifica |
-|---|---|---|---|
-| 8.1 `ServerTokens` a `Prod` (1) | l'header `Server` con versione e moduli dice a un attaccante esattamente quali vulnerabilità cercare | nessuna `ServerTokens` attiva: vale il predefinito `Full` → `Server: Apache/2.4.49 (Unix) OpenSSL/1.1.1d`. La riga `ServerTokens Full` di `conf/extra/httpd-default.conf` non conta, perché il file non è incluso (riga 545 commentata) | `ServerTokens Prod` in `httpd.conf`: l'header diventa `Server: Apache` |
-| 8.2 `ServerSignature` disattivata (1) | la "firma" in fondo alle pagine generate da Apache (errori, elenchi di cartelle) riporta versione e nome del server | nessuna `ServerSignature` attiva: vale il predefinito `Off`; la pagina `404` non contiene la firma | nessuna (conforme) |
-| 8.3 contenuti predefiniti di Apache rimossi (2) | le icone predefinite (`/icons/`) rivelano che il server è Apache e da quale installazione proviene | l'alias `/icons/` esiste solo in `httpd-autoindex.conf`, non incluso (`#Include conf/extra/httpd-autoindex.conf`); `/icons/` → `404`; `mod_autoindex` disattivato (2.5) | nessuna (conforme) |
-| 8.4 `ETag` senza inode (2) | l'inode è un identificatore interno del file system: includerlo nell'`ETag` rivela dettagli del server (e in un gruppo di server dietro un bilanciatore produce `ETag` diversi per lo stesso file) | nessuna `FileETag`: vale il predefinito di Apache 2.4, `MTime Size`. L'header `ETag: "b7-66144582b6e14"` ha due parti, dimensione (`b7` = 183 byte) e data di modifica, senza inode | nessuna (conforme) |
+Prima della modifica, l'header riportava:
 
-**Modifica** (`conf/httpd.conf`, a livello di server):
+```http
+Server: Apache/2.4.49 (Unix) OpenSSL/1.1.1d
+```
+
+Poiché `conf/extra/httpd-default.conf` non è incluso nella configurazione attiva, per ridurre le informazioni esposte in `conf/httpd.conf` è stata aggiunta la direttiva:
 
 ```apache
-# CIS 8.1: l'header Server riporta solo il nome del prodotto
 ServerTokens Prod
 ```
 
-| Valore di `ServerTokens` | Header `Server` |
-|---|---|
-| `Full` (predefinito) | `Apache/2.4.49 (Unix) OpenSSL/1.1.1d` |
-| `Prod` | `Apache` |
+Con il valore `Prod`, Apache comunica soltanto il nome del prodotto, senza indicare versione, sistema operativo o moduli.
 
-Il nome `Apache` resta visibile anche con `Prod`: nascondere del tutto il prodotto richiederebbe moduli esterni, e il CIS si limita a `Prod`. Resta inoltre la protezione principale: tenere il software aggiornato (6.5, parte 4).
+##### 8.2 – Disattivazione della firma del server (ServerSignature)
 
-**Esito:** `httpd -t` → `Syntax OK`; dopo il riavvio la risposta contiene `Server: Apache` (prima `Apache/2.4.49 (Unix) OpenSSL/1.1.1d`) ed `ETag: "b7-66144582b6e14"`, senza inode. Capitolo 8 → **conforme**.
+Il CIS, nella raccomandazione 8.2, richiede che `ServerSignature` non sia abilitata.
 
-*Provenienza della conformità di 8.2-8.4.* Il risultato viene dai valori predefiniti di Apache, non da modifiche fatte da altri. I commit del gruppo successivi al nostro (`git diff --stat 7e2c49b HEAD`) toccano solo `appunti.md` e una presentazione dell'HW1, nessun file in `conf/`, `docker/`, `htdocs/` o `compose.yaml`. Nella configurazione originale di Apache (`conf/original/`) le righe `Include` di `httpd-autoindex.conf` e `httpd-default.conf` erano già commentate, e non c'era nessuna `ServerSignature` o `FileETag` attiva.
+Questa direttiva controlla la visualizzazione delle informazioni sul server nelle pagine generate da Apache, ad esempio nelle pagine di errore o negli elenchi delle directory. Lasciare visibili queste informazioni può fornire ulteriori dettagli a chi analizza il server.
+
+Il controllo richiede che la direttiva sia impostata su `Off` oppure che non sia presente, dato che il valore predefinito è già disattivato.
+
+Per rendere esplicita la configurazione, anche in questo caso in `conf/httpd.conf` è stata aggiunta:
+
+```apache
+ServerSignature Off
+```
+
+In questo modo Apache non aggiunge la propria firma alle pagine generate dal server.
+
+##### 8.3 – Rimozione dei contenuti predefiniti di Apache
+
+Il CIS, nella raccomandazione 8.3 (Level 2), richiede di rimuovere tutti i contenuti predefiniti di Apache, perché possono rivelare informazioni sull'installazione e facilitare il riconoscimento del server.
+
+Tra gli elementi da controllare ci sono le icone predefinite di Apache, normalmente raggiungibili tramite l'alias `/icons/`.
+
+Verifica della configurazione:
+
+```bash
+grep -n "httpd-autoindex.conf" conf/httpd.conf
+```
+
+Nel file `httpd.conf` la direttiva che include `httpd-autoindex.conf` risulta già commentata:
+
+```apache
+#Include conf/extra/httpd-autoindex.conf
+```
+
+L'alias `/icons/` è definito all'interno di quel file. Poiché il file non viene incluso nella configurazione attiva, l'alias non è attivo e le icone predefinite non sono raggiungibili tramite Apache.
+
+Non è stata quindi necessaria alcuna modifica: il controllo risulta già soddisfatto.
+
+##### 8.4 – Esclusione degli inode dall'header ETag
+
+Il CIS, nella raccomandazione 8.4 (Level 2), richiede che l'header HTTP `ETag` non contenga il numero di inode dei file.
+
+L'ETag è un identificatore che Apache restituisce al client per riconoscere una determinata versione di una risorsa. Può essere utilizzato dal browser per verificare se un contenuto è cambiato e gestire la cache.
+
+Se l'ETag contiene anche il numero di inode del file, può rivelare informazioni sul file system del server. Per questo il CIS richiede di escludere il componente `inode`.
+
+Verifica della configurazione:
+
+```bash
+grep -n "FileETag" conf/httpd.conf conf/extra/httpd-ssl.conf
+```
+
+Nella configurazione di partenza non era presente una direttiva `FileETag`. Apache utilizza in questo caso il comportamento predefinito, basato su:
+
+```apache
+FileETag MTime Size
+```
+
+I componenti sono:
+
+- `MTime`: data e ora dell'ultima modifica del file.
+- `Size`: dimensione del file.
+- `Inode`: identificatore interno del file system, che non deve essere incluso.
+
+Il comportamento predefinito risultava quindi già conforme, perché non include `Inode`. Per rendere la configurazione esplicita e verificabile, invece di affidarsi al valore predefinito, in `conf/httpd.conf` è stata aggiunta comunque la direttiva:
+
+```apache
+FileETag MTime Size
+```
+
+In questo modo il controllo 8.4 resta soddisfatto, ma la scelta è dichiarata nel file di configurazione, invece di dipendere da un comportamento implicito di Apache non scritto da nessuna parte.
+
+##### Verifica finale del capitolo 8
+
+Dopo aver controllato la configurazione e riavviato il container, è stata verificata nuovamente la risposta HTTP:
+
+```bash
+curl -I --cacert client/root_ca.crt https://localhost:8443
+```
+
+Output ottenuto:
+
+```http
+HTTP/1.1 200 OK
+Server: Apache
+Strict-Transport-Security: max-age=31536000
+Last-Modified: Tue, 24 Nov 2026 16:08:29 GMT
+ETag: "32-66107ebdb9857"
+Accept-Ranges: bytes
+Content-Length: 50
+Content-Type: text/html
+```
+
+L'header `Server` ora riporta soltanto `Apache`, senza esporre la versione del server o quella di OpenSSL. L'header `ETag` continua a essere presente, ma viene generato senza includere l'inode.
+
+**Esito del capitolo 8:** le raccomandazioni 8.1, 8.2, 8.3 e 8.4 risultano soddisfatte. Per il controllo 8.3 non è stata necessaria alcuna modifica, perché la configurazione iniziale era già conforme. Per il controllo 8.4 il comportamento predefinito era già conforme, ma la direttiva è stata comunque aggiunta esplicitamente in `httpd.conf` per chiarezza.
 
 #### Capitolo 9: mitigazione dei Denial of Service
 
