@@ -25,7 +25,7 @@ import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
 public class VerificaPAdES {
 
     public static void main(String[] args) throws Exception {
-        String nomeFile = args.length > 0 ? args[0] : "output/documento_firmato.pdf";
+        String nomeFile = args.length > 0 ? args[0] : "output/manomesso.pdf";
         File file = new File(nomeFile);
 
         try (PDDocument doc = Loader.loadPDF(file)) {
@@ -43,6 +43,11 @@ public class VerificaPAdES {
                 System.out.println("ByteRange  : [" + br[0] + ", " + br[1] + "] + [" + br[2] + ", " + br[3] + "]");
                 boolean tuttoCoperto = (br[2] + br[3] == file.length());
                 System.out.println("La firma copre tutto il file? " + tuttoCoperto);
+                if (!tuttoCoperto) {
+                    System.out.println("Firma NON valida: il PDF è stato modificato dopo la firma.");
+                    return;
+                }
+
 
                 // 3. Busta CMS (detached) + byte firmati del PDF
                 byte[] busta = firma.getContents();
