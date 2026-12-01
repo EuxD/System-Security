@@ -11,7 +11,7 @@
 3. Configurazione sicura secondo le linee guida (CIS Benchmark, con richiami ad Apache e OWASP) – *completata*
    - 3.A SSL/TLS
    - 3.B Web server
-4. Analisi e mitigazione delle vulnerabilità della versione installata – *da svolgere*
+4. Analisi e mitigazione delle vulnerabilità della versione installata
 5. Extra: Tomcat – *opzionale*
 
 ---
@@ -1387,7 +1387,7 @@ Output ottenuto:
 ```http
 HTTP/1.1 200 OK
 Server: Apache
-Strict-Transport-Security: max-age=31536000
+Strict-Transport-Security: max-age=600
 Last-Modified: Tue, 24 Nov 2026 16:08:29 GMT
 ETag: "32-66107ebdb9857"
 Accept-Ranges: bytes

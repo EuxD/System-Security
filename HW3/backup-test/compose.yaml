@@ -1,0 +1,24 @@
+name: apache-hw3
+
+services:
+  apache:
+    build: ./docker                 # CIS 3.1-3.5: immagine ufficiale + utente apache, file root:root
+    image: apache-hw3:2.4.49-cis
+    container_name: apache-hw3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./conf:/usr/local/apache2/conf:ro
+      - ./htdocs:/usr/local/apache2/htdocs:ro
+      - apache-hw3-key:/usr/local/apache2/private:ro   # CIS 7.3: chiave 0400 root:root
+    
+
+volumes:                 # CIS 7.3
+  apache-hw3-key:
+    external: true

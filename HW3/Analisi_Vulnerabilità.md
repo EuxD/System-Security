@@ -217,3 +217,27 @@ La vulnerabilità colpisce le versioni fino alla 2.4.51, quindi include la 2.4.4
 ### CVE-2026-119618 (corretta in Apache 2.4.71)
 
 È una vulnerabilità di tipo race condition (esecuzione concorrente con sincronizzazione impropria) nella funzione `assign_headers()` di `mod_http2`, che può causare heap corruption e portare a Remote Code Execution. Secondo l'avviso ufficiale di Apache riguarda le versioni dalla 2.4.55 alla 2.4.70. La 2.4.49 è precedente a questo intervallo, quindi non è affetta. Inoltre, come verificato in precedenza, `mod_http2` è commentato e il server accetta solo HTTP/1.1.
+
+# Test: mitigazione definitiva con l'aggiornamento di Apache
+
+Gli altri test hanno mostrato che la configurazione riduce il rischio, ma non elimina la vulnerabilità, perché l'errore è nel codice di Apache 2.4.49. Per verificare che la correzione definitiva sia l'aggiornamento, ho ripetuto la prova con la versione 2.4.71, partendo dalla stessa configurazione vulnerabile del Test 2: Require all granted sulla radice <Directory /> e regola CIS 5.13 disattivata.
+
+Per cambiare versione ho modificato la prima riga del Dockerfile in FROM httpd:2.4.71 e il nome dell'immagine in compose.yaml. Poi ho ricostruito il container con docker compose up -d --build. Con httpd -v ho controllato la versione e con httpd -t ho verificato che la configurazione fosse valida (Syntax OK). Infine ho lanciato lo stesso attacco usato in precedenza:
+
+```powershell
+curl.exe --path-as-is -v "https://localhost:8443/cgi-bin/.%2e/.%2e/.%2e/.%2e/etc/passwd" --cacert client/root_ca.crt --ssl-revoke-best-effort
+```
+```bash
+curl --path-as-is -v "https://localhost:8443/cgi-bin/.%2e/.%2e/.%2e/.%2e/etc/passwd" --cacert client/root_ca.crt --ssl-revoke-best-effort
+```
+
+Il confronto tra le due versioni, a parità di configurazione, è questo:
+
+| Versione | Configurazione | Risposta |
+|---|---|---|
+| Apache 2.4.49 | vulnerabile (Test 2) | `200 OK`, contenuto di `/etc/passwd` |
+| Apache 2.4.71 | vulnerabile (Test 2) | `400 Bad Request`, nessun contenuto |
+
+Con la 2.4.71 il server rifiuta la richiesta come non valida e non restituisce nessun file. Quindi a bloccare l'attacco è il codice corretto di Apache e non le misure di configurazione. Questo conferma quello che dice la pagina ufficiale delle vulnerabilità di Apache: la falla è stata corretta nella 2.4.51, mentre la 2.4.50 era una correzione incompleta (CVE-2021-42013).
+
+Conclusione: le misure di hardening (CIS 5.13, Require all denied, permessi sui file) riducono molto il rischio e formano una difesa in profondità, ma la mitigazione definitiva è aggiornare ad Apache 2.4.51 o successivo. In produzione l'aggiornamento va fatto come prima cosa. Le misure di configurazione servono come protezione in più o come soluzione temporanea quando non si può aggiornare subito.
