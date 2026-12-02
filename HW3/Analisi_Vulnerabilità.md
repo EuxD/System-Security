@@ -184,6 +184,16 @@ A differenza della CVE precedente, questa vulnerabilità ha un punteggio CVSS di
 
 Poiché la 2.4.50 non è sicura, l'unica mitigazione definitiva per questa vulnerabilità (e per quella precedente) è l'aggiornamento alla versione Apache 2.4.51 o successiva. Valgono inoltre le stesse difese a più livelli descritte sopra per CVE-2021-41773 (regole su `<Directory>`, filtro per estensione CIS 5.13, permessi di file system), dato che anche questa variante punta a uscire dalla Document Root.
 
+### Verifica con la configurazione attuale
+
+Ho ripetuto l'attacco usato per CVE-2021-41773, sostituendo la codifica singola (`%2e`) con una doppia codifica (`%%32%65`), per verificare se il filtro CIS 5.13 e la direttiva `Require all denied` bloccano anche questa variante:
+
+```powershell
+curl.exe --path-as-is -v "https://localhost:8443/cgi-bin/.%%32%65/.%%32%65/.%%32%65/.%%32%65/etc/passwd" --cacert client\root_ca.crt --ssl-no-revoke
+```
+
+Il server ha risposto `HTTP/1.1 403 Forbidden`, con lo stesso esito ottenuto per la CVE-2021-41773. Questo conferma che le stesse difese, pensate per la 41773, bloccano anche questa variante basata sulla doppia codifica.
+
 ## CVE di versioni successive
 
 Ho esaminato anche altre CVE di Apache successive alla 2.4.49. Alcune riguardano versioni che comprendono la 2.4.49 ma non sono sfruttabili nel mio ambiente perché i moduli coinvolti non sono caricati; un'altra riguarda solo versioni successive e non interessa la mia installazione. Ho verificato lo stato dei moduli con:
