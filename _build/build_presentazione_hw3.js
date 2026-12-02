@@ -1,10 +1,13 @@
-// Genera HW3/Presentazione_HW3_hardening.pptx (installazione, HTTPS, hardening CIS; sezione 3 vulnerabilità da inserire)
-// Uso: NODE_PATH=<node_modules con pptxgenjs> APPLY_THEME=<percorso di apply_theme.js> node build_presentazione_hw3.js
+// Genera HW3/Presentazione_HW3_hardening.pptx (installazione, HTTPS, hardening CIS).
+// Con --completa genera invece HW3/Presentazione_HW3_completa.pptx, che aggiunge le sezioni 3 (analisi delle
+// vulnerabilità) e 4 (mitigazione) prese da sezione_vulnerabilita_hw3.js.
+// Uso: NODE_PATH=<node_modules con pptxgenjs> APPLY_THEME=<percorso di apply_theme.js> node build_presentazione_hw3.js [--completa]
 const path = require("path");
 const pptxgen = require("pptxgenjs");
 const { applyTheme } = require(process.env.APPLY_THEME);
 
-const OUT = path.resolve(__dirname, "..", "HW3", "Presentazione_HW3_hardening.pptx");
+const COMPLETA = process.argv.includes("--completa");
+const OUT = path.resolve(__dirname, "..", "HW3", COMPLETA ? "Presentazione_HW3_completa.pptx" : "Presentazione_HW3_hardening.pptx");
 
 // Stesso tema della presentazione dell'HW1
 const THEME = {
@@ -1407,7 +1410,7 @@ pres.addSection({ title: SECRIEP });
     ["3.13", "cartelle scrivibili per le applicazioni", "na", "nessuna applicazione con cartelle scrivibili"],
     ["5.15", "Listen con indirizzo IP", "eq", "nel container l'IP cambia; porte pubblicate solo su 127.0.0.1"],
     ["6.2", "errori a syslog", "na", "nessun server syslog nel laboratorio"],
-    ["6.5", "patch applicate", "dopo", "versione vulnerabile voluta: aggiornamento nella sezione 3"],
+    ["6.5", "patch applicate", "dopo", "versione vulnerabile voluta: aggiornamento nella sezione " + (COMPLETA ? "4" : "3")],
     ["6.6", "ModSecurity", "dopo", "non incluso nell'immagine: valutato nella sezione 3"],
     ["7.2", "certificato fidato", "lab", "CA privata dell'HW1; in produzione una CA pubblica"],
     ["7.10", "OCSP stapling", "na", "nessun servizio OCSP: attivarlo dà solo errori nei log"],
@@ -1443,9 +1446,10 @@ pres.addSection({ title: SECRIEP });
 }
 
 // =====================================================================
-// SEZIONE 3 – VULNERABILITÀ: le slide vanno inserite qui
-// (pres.addSection + section(..., 3, ...) come le sezioni precedenti)
+// SEZIONI 3-4 – VULNERABILITÀ E MITIGAZIONE: solo nella presentazione completa (--completa)
 // =====================================================================
+const VULN = COMPLETA ? require("./sezione_vulnerabilita_hw3.js")({ pres, C, THEME, MONO, id, card, txt, term, chip, circle, arrow,
+  content, section, sottotitolo, perche, cell, head, tableOpts, statCard, diffTerm }) : null;
 
 // =====================================================================
 // CONCLUSIONI
@@ -1458,6 +1462,8 @@ pres.addSection({ title: "Conclusioni" });
   txt(s, "Comandi, output completi e analisi: HW3/appunti.md e Relazione Homework 2026", { x: 0.8, y: 6.3, w: 11.7, h: 0.4, fontSize: 16, color: C.accent6 });
   s.addNotes("Chiusura. Tutti i comandi, gli output e le verifiche sono negli appunti dell'HW3 e nella relazione.");
 }
+// solo nella presentazione completa: ultima slide con i punti da rivedere nella parte di analisi
+if (VULN) VULN.daRivedere();
 
 (async () => {
   await pres.writeFile({ fileName: OUT });
