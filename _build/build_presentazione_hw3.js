@@ -524,7 +524,7 @@ pres.addSection({ title: CAPSEC["1"] });
 pres.addSection({ title: CAPSEC["2"] });
 riepilogoCap("2", "Capitolo 2 – Ridurre i moduli",
   "Ogni modulo caricato è codice in più che un attaccante può sfruttare: si tengono solo quelli necessari.",
-  "Capitolo 2. Cinque raccomandazioni erano già soddisfatte: il modulo dei log è attivo e WebDAV, proxy, userdir e info non erano caricati. Quattro no: erano caricati i moduli di autenticazione, che il sito non usa, mod_status, mod_autoindex e l'autenticazione Basic. Verifica del CIS: httpd -M filtrato sui nomi dei moduli.",
+  "Capitolo 2. Cinque raccomandazioni erano già soddisfatte: il modulo dei log è attivo e WebDAV, proxy, userdir e info non erano caricati. Quattro no: erano caricati i moduli di autenticazione, che il sito non usa, mod_status, mod_autoindex e l'autenticazione Basic.",
   [
     ["2.2", "Modulo dei log attivo", "ok", "log_config caricato"],
     ["2.3", "WebDAV disabilitato", "ok", "non caricato"],
@@ -591,34 +591,6 @@ riepilogoCap("2", "Capitolo 2 – Ridurre i moduli",
     ["2.5 · mod_autoindex", "In una cartella senza index.html elenca tutti i file: backup e configurazioni diventano visibili."],
   ];
   motivi.forEach(([t, b], i) => perche(s, 8.75, 1.5 + i * 1.75, 3.95, 1.6, b, t, 13));
-}
-{
-  const s = capSlide("2", "Verifica del capitolo 2",
-    "La verifica proposta dal CIS: httpd -M elenca i moduli caricati, e grep tiene solo quelli che il capitolo 2 controlla. Con la configurazione di fabbrica il comando restituiva dieci moduli: in rosso quelli che abbiamo disattivato. Dopo le modifiche ne restano due, authz_core e log_config, che devono restare attivi: il primo fornisce Require, il secondo i log richiesti dal CIS 2.2. httpd -t conferma che la configurazione è ancora valida. In totale le righe LoadModule attive in httpd.conf passano da 22 a 17: otto commentate in questo capitolo e tre riattivate per altri motivi, cioè socache_shmcb e ssl per HTTPS e rewrite per il capitolo 5.");
-  const K = C.accent6, V = C.accent3, R = C.accent4;
-  term(s, 0.6, 1.5, 12.1, 0.95, [
-    [{ text: "# verifica del CIS: moduli caricati, filtrati sui nomi che il capitolo 2 controlla", color: K }],
-    [{ text: "$ ", color: C.accent2 }, { text: "docker exec apache-hw3 httpd -M 2>/dev/null | grep -E 'auth|ldap|log_config|dav|status|autoindex|proxy|userdir|info'" }],
-  ], { size: 11.5 });
-  chip(s, 0.6, 2.7, 3.9, "Prima: 10 moduli", C.accent4);
-  chip(s, 4.75, 2.7, 3.9, "Dopo: 2 moduli", C.accent3);
-  const prima = ["authn_file", "authn_core", "authz_host", "authz_groupfile", "authz_user", "authz_core", "auth_basic", "log_config", "status", "autoindex"];
-  term(s, 0.6, 3.2, 3.9, 3.45, prima.map((m) => [{ text: ` ${m}_module (shared)`, color: (m === "authz_core" || m === "log_config") ? C.background1 : R }]), { size: 11.5 });
-  term(s, 4.75, 3.2, 3.9, 3.45, [
-    [{ text: " authz_core_module (shared)", color: V }],
-    [{ text: " log_config_module (shared)", color: V }],
-    "",
-    [{ text: "# la configurazione è valida", color: K }],
-    [{ text: "$ ", color: C.accent2 }, { text: "docker exec apache-hw3 httpd -t" }],
-    [{ text: "Syntax OK", color: V, bold: true }],
-  ], { size: 11.5 });
-  card(s, 8.9, 2.7, 3.8, 3.95, { fill: C.text2 });
-  txt(s, "22 → 17", { x: 9.15, y: 2.85, w: 3.3, h: 0.8, fontSize: 38, bold: true, color: C.accent2, fontFace: THEME.headFontFace });
-  txt(s, "righe LoadModule attive in httpd.conf", { x: 9.15, y: 3.65, w: 3.3, h: 0.5, fontSize: 14, color: C.background1 });
-  txt(s, [
-    { text: "− 8 ", options: { bold: true, color: C.accent4 } }, { text: "commentate in questo capitolo", options: { breakLine: true } },
-    { text: "+ 3 ", options: { bold: true, color: C.accent3 } }, { text: "riattivate: socache_shmcb (riga 94) e ssl (riga 161) per HTTPS, rewrite (riga 199) per il capitolo 5" },
-  ], { x: 9.15, y: 4.3, w: 3.3, h: 2.2, fontSize: 13, color: C.background1, paraSpaceAfter: 8 });
 }
 
 // ---------------- Capitolo 3 ----------------
