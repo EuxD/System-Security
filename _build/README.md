@@ -8,6 +8,7 @@ Word/PowerPoint vengono **sovrascritte** alla rigenerazione.
 |---|---|
 | `build_relazione.js` | `../Relazione_Homework_2026.docx` (frontespizio, indice, introduzione, un capitolo per homework dalla lista `CHAPTERS`) |
 | `build_presentazione_hw1.js` | `../HW1/Presentazione_HW1.pptx` |
+| `build_presentazione_hw3.js` | `../HW3/Presentazione_HW3_hardening.pptx` (parti 1-3: installazione, HTTPS, hardening CIS) |
 | `aggiorna_word.ps1` | aggiorna l'indice in Word ed esporta il PDF |
 | `esporta_slide.ps1` | esporta le slide in PNG per il controllo visivo |
 
