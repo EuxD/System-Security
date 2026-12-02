@@ -337,38 +337,6 @@ const CISDESC = {
     "In Apache 2.4 i moduli authn_* gestiscono l'autenticazione (chi è l'utente) e i moduli authz_* l'autorizzazione (cosa può fare): il CIS 2.1 chiede di abilitare solo quelli che il sito usa davvero.",
   "Status, autoindex e login Basic (2.4, 2.5, 2.9)":
     "Il CIS chiede di disattivare mod_status, che pubblica statistiche in tempo reale sul server (2.4), mod_autoindex, che elenca i file delle cartelle senza index.html (2.5), e i moduli di login HTTP Basic e Digest (2.9).",
-  "Utente dedicato per Apache (3.1-3.3)":
-    "Il CIS chiede che i processi di Apache usino un utente e un gruppo dedicati, non root né utenti condivisi come daemon (3.1), con una shell non valida (3.2) e con l'account bloccato, senza una password utilizzabile (3.3).",
-  "File di Apache di proprietà di root (3.4-3.5)":
-    "Il CIS chiede che tutte le cartelle e i file del software Apache abbiano root come proprietario (3.4) e come gruppo (3.5); per il gruppo l'unica eccezione ammessa è la document root.",
-  "Opzioni e contenuti predefiniti (5.1-5.2, 5.4-5.6)":
-    "Il CIS chiede Options None sulla radice del file system (5.1) e sulla cartella del sito (5.2), e di rimuovere i contenuti di esempio: pagina di benvenuto e manuale (5.4), script CGI printenv (5.5) e test-cgi (5.6).",
-  "Metodi HTTP limitati (5.7)":
-    "Il CIS 5.7 chiede di accettare solo i metodi HTTP GET, HEAD, POST e OPTIONS e di rifiutare tutti gli altri, per esempio PUT e DELETE, con la direttiva <LimitExcept>.",
-  "TRACE e versioni vecchie di HTTP (5.8-5.9)":
-    "Il CIS chiede di disattivare il metodo TRACE con TraceEnable off (5.8) e di rifiutare con mod_rewrite le richieste che non usano HTTP/1.1, come HTTP/1.0 e precedenti (5.9).",
-  "File sensibili: .git, .svn ed estensioni (5.11-5.13)":
-    "Il CIS chiede di negare l'accesso a file e cartelle .git (5.11) e .svn (5.12), e di permettere solo le estensioni di file che fanno parte del sito, negando tutte le altre (5.13).",
-  "Richieste per indirizzo IP rifiutate (5.14-5.15)":
-    "Il CIS chiede di rifiutare le richieste che usano l'indirizzo IP del server invece del nome del sito (5.14) e di indicare nella direttiva Listen un indirizzo IP preciso, mai solo la porta o 0.0.0.0 (5.15).",
-  "Header di sicurezza (5.16-5.18)":
-    "Il CIS chiede tre header di risposta: uno che vieti ad altri siti di incorporare le pagine in un frame (5.16), Referrer-Policy (5.17) e Permissions-Policy, che limita funzioni del browser come posizione e fotocamera (5.18).",
-  "Log di Apache: livello e formato (6.1, 6.3)":
-    "Il CIS chiede un log degli errori con livello notice per i moduli e info per il core, così da registrare anche i file non trovati (6.1), e un log degli accessi completo, con Referer e User-Agent (6.3).",
-  "Rotazione dei log (6.4)":
-    "Il CIS 6.4 chiede spazio su disco sufficiente per i log e una rotazione che li conservi per almeno 13 settimane (3 mesi), se non si usa un server di log centrale.",
-  "Protocolli e cifrari (7.4, 7.5, 7.8, 7.12)":
-    "Il CIS chiede di accettare solo TLS 1.2 e 1.3 (7.4), di escludere i cifrari deboli e far scegliere il cifrario al server (7.5), di escludere 3DES e IDEA (7.8) e di ammettere solo cifrari con forward secrecy, ECDHE o DHE (7.12).",
-  "HTTPS ovunque: redirect e HSTS (7.9, 7.11)":
-    "Il CIS chiede di servire tutto il sito in HTTPS, con un redirect da HTTP a HTTPS (7.9), e di inviare l'header Strict-Transport-Security (HSTS), che dice al browser di usare solo HTTPS (7.11).",
-  "Chiave privata: dal bind mount al volume (7.3)":
-    "Il CIS 7.3 chiede di proteggere la chiave privata del server: in un file separato dal certificato, con proprietario root:root e permessi 0400, cioè leggibile solo da root.",
-  "Versione del server nascosta (8.1)":
-    "Il CIS 8.1 chiede di impostare ServerTokens a Prod: l'header Server deve dire solo \"Apache\", senza versione né moduli installati.",
-  "Timeout ridotto (9.1)":
-    "Il CIS 9.1 chiede di impostare la direttiva Timeout, cioè il tempo massimo per cui Apache attende un client, a 10 secondi o meno.",
-  "Limiti sulle richieste (10.1-10.4)":
-    "Il CIS chiede di limitare le richieste: prima riga fino a 8190 byte (10.1), al massimo 100 header (10.2), ogni header fino a 8190 byte (10.3) e corpo fino a 102400 byte, cioè 100 KB (10.4). Nessun limite può valere 0.",
 };
 // sposta in basso il contenuto di una slide per lasciare spazio alla descrizione del CIS:
 // tutto ciò che parte da y >= 1.45 viene rimappato da [1.5, 6.65] a [1.85, 6.65]
@@ -420,9 +388,14 @@ function confronto(s, x, y, w, rows, o = {}) {
 }
 // slide di apertura del capitolo: cosa era già a posto e cosa è stato modificato
 // items: [codice, raccomandazione, stato, nota]
+// frase di apertura sotto il titolo dei riepiloghi di capitolo
+function sottotitolo(s, text) {
+  s.addShape(pres.shapes.RECTANGLE, { x: 0.6, y: 1.27, w: 0.07, h: 0.56, fill: { color: C.accent2 }, line: { color: C.accent2 }, objectName: id("barra") });
+  txt(s, text, { x: 0.82, y: 1.2, w: 11.88, h: 0.68, fontSize: 13.5, color: C.text1, valign: "middle" });
+}
 function riepilogoCap(cap, title, intro, notes, items) {
   const s = content(CAPSEC[cap], title, notes);
-  txt(s, intro, { x: 0.6, y: 1.25, w: 12.1, h: 0.6, fontSize: 15, color: C.accent5, italic: true, valign: "middle" });
+  sottotitolo(s, intro);
   const mods = items.filter((it) => it[2] === "mod"), altri = items.filter((it) => it[2] !== "mod");
   const nOk = altri.filter((it) => it[2] === "ok").length, nNa = altri.length - nOk;
   const leg = [
@@ -497,7 +470,7 @@ section(SEC2, 2, "Configurazione sicura", "CIS Apache HTTP Server 2.4 Benchmark:
 pres.addSection({ title: CAPSEC["1"] });
 {
   const s = riepilogoCap("1", "Capitolo 1 – Pianificazione e installazione",
-    "Prima di installare si decide a cosa serve il server, dove si trova, quale versione si usa e da dove la si installa.",
+    "Prima di installare un web server bisogna decidere a cosa serve, dove viene eseguito, quale versione usare e da dove prenderla. Il CIS chiede di pianificarlo, di dedicare il server solo ad Apache e di installarlo da binari ufficiali.",
     "Il capitolo 1 è organizzativo e non chiede modifiche alla configurazione: era già soddisfatto dalle scelte fatte prima di installare. Cosa serve: un sito statico di prova, senza applicazioni e senza login, quindi senza dati da proteggere oltre al traffico. Dove: in un container Docker, con le porte pubblicate solo sull'indirizzo locale 127.0.0.1, quindi raggiungibile solo dal PC. Quale versione: Apache 2.4.49, scelta volutamente vecchia per poterne analizzare le vulnerabilità nel terzo passo. Come si configura: configurazione e sito restano sul PC e sono montati nel container in sola lettura, con una copia della configurazione di fabbrica per confrontare ogni modifica. Il container esegue solo Apache, e Apache viene dall'immagine Docker ufficiale httpd, cioè da binari ufficiali.",
     [
       ["1.1", "Pianificazione prima dell'installazione", "ok", "le quattro scelte qui sotto, fatte prima di installare"],
@@ -523,7 +496,7 @@ pres.addSection({ title: CAPSEC["1"] });
 // ---------------- Capitolo 2 ----------------
 pres.addSection({ title: CAPSEC["2"] });
 riepilogoCap("2", "Capitolo 2 – Ridurre i moduli",
-  "Ogni modulo caricato è codice in più che un attaccante può sfruttare: si tengono solo quelli necessari.",
+  "Apache è fatto di moduli, cioè pezzi di codice che aggiungono funzioni come l'autenticazione, le pagine di stato o l'elenco dei file. Ogni modulo caricato è codice in più che può contenere vulnerabilità: il CIS chiede di tenere attivi solo quelli che il sito usa.",
   "Capitolo 2. Cinque raccomandazioni erano già soddisfatte: il modulo dei log è attivo e WebDAV, proxy, userdir e info non erano caricati. Quattro no: erano caricati i moduli di autenticazione, che il sito non usa, mod_status, mod_autoindex e l'autenticazione Basic.",
   [
     ["2.2", "Modulo dei log attivo", "ok", "log_config caricato"],
@@ -593,10 +566,73 @@ riepilogoCap("2", "Capitolo 2 – Ridurre i moduli",
   motivi.forEach(([t, b], i) => perche(s, 8.75, 1.5 + i * 1.75, 3.95, 1.6, b, t, 13));
 }
 
+// ---------------- Slide di approfondimento dei capitoli 3-10 ----------------
+// Sotto il titolo: cosa chiede il CIS, punto per punto (parafrasi del CIS Benchmark v2.4.0).
+// punti = [[codice, descrizione], ...], un paragrafo discorsivo per punto; restituisce la y da cui parte il contenuto della slide.
+// (YB, limite inferiore del contenuto, è definito sopra con abbassa)
+const RIGA = (size) => (size * 1.2 + 2) / 72; // altezza stimata di una riga del terminale, in pollici
+const PCPL = 156, PLH = 0.215; // caratteri per riga (misurati sulle slide esportate) e altezza di riga della descrizione (12.5 pt)
+function puntiCIS(s, punti) {
+  const x = 0.6, w = 12.1, top = 1.2, pad = 0.07;
+  const hs = punti.map(([, d]) => Math.max(1, Math.ceil(d.length / PCPL)) * PLH + 0.1);
+  const H = hs.reduce((a, b) => a + b, 0) + 2 * pad;
+  s.addShape(pres.shapes.RECTANGLE, { x, y: top, w, h: H, fill: { color: C.background2 }, line: { color: C.background2 }, objectName: id("cosa_chiede") });
+  s.addShape(pres.shapes.RECTANGLE, { x, y: top, w: 0.07, h: H, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: id("barra") });
+  let y = top + pad;
+  punti.forEach(([c, d], i) => {
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: x + 0.25, y: y + 0.06, w: 0.7, h: 0.27, rectRadius: 0.07, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: id("punto") });
+    txt(s, c, { x: x + 0.25, y: y + 0.06, w: 0.7, h: 0.27, fontSize: 11.5, bold: true, color: C.background1, align: "center", valign: "middle" });
+    txt(s, d, { x: x + 1.12, y: y + 0.07, w: w - 1.3, h: hs[i] - 0.04, fontSize: 12.5, color: C.text1 });
+    y += hs[i];
+  });
+  return top + H + 0.15;
+}
+function slideCIS(cap, title, punti, notes) {
+  const cosa = punti.map(([c, d]) => `${c}: ${d}`).join(" ");
+  const s = content(CAPSEC[cap], title, "Cosa chiede il CIS. " + cosa + " " + notes);
+  chip(s, 10.6, 0.14, 2.1, (cap.includes("-") ? "Capitoli " : "Capitolo ") + cap, C.accent2, C.text2, 13);
+  return [s, puntiCIS(s, punti)];
+}
+// terminale con le modifiche riga per riga:
+// ["c", commento] grigio, ["-", riga di fabbrica] rosso, ["+", riga nuova] verde, ["=", riga invariata],
+// ["$", comando], ["o", output, {color, bold}], ["r", [run]], "" riga vuota
+function diffTerm(s, x, y, w, h, righe, size = 11) {
+  const K = C.accent6, V = C.accent3, R = C.accent4;
+  term(s, x, y, w, h, righe.map((r) => {
+    if (r === "") return "";
+    const [k, t, o = {}] = r;
+    if (k === "c") return [{ text: "# " + t, color: K }];
+    if (k === "-") return [{ text: "- " + t, color: R }];
+    if (k === "+") return [{ text: "+ " + t, color: V }];
+    if (k === "=") return [{ text: "  " + t }];
+    if (k === "$") return [{ text: "$ ", color: C.accent2 }, { text: t }];
+    if (k === "r") return t;
+    return [{ text: t, color: o.color, bold: o.bold }];
+  }), { size });
+}
+// tabella delle prove, prima e dopo: rows = [[prova, prima, dopo], ...]
+function esiti(s, x, y, w, rows, o = {}) {
+  const c1 = o.c1 || w - 1.9, cw = (w - c1) / 2, rh = o.rh || 0.4;
+  const data = [[head(o.h1 || "Prova"), head("Prima"), head("Dopo")]];
+  rows.forEach(([r, a, b]) => data.push([
+    cell(r, { fontFace: o.mono === false ? undefined : MONO, fontSize: o.fs || 11.5 }),
+    cell(a, { bold: true, color: C.accent4, align: "center", fontSize: o.fs2 || 13 }),
+    cell(b, { bold: true, color: C.accent3, align: "center", fontSize: o.fs2 || 13 })]));
+  s.addTable(data, tableOpts(x, y, w, [c1, cw, cw], rh));
+  return y + (rows.length + 1) * rh;
+}
+// riquadro scuro con un valore grande (prima → dopo)
+function statCard(s, x, y, w, h, big, small, fsBig = 28) {
+  card(s, x, y, w, h, { fill: C.text2 });
+  txt(s, big, { x: x + 0.25, y: y + 0.08, w: w - 0.5, h: h * 0.55, fontSize: fsBig, bold: true, color: C.accent2, fontFace: THEME.headFontFace, valign: "bottom" });
+  txt(s, small, { x: x + 0.25, y: y + h * 0.62, w: w - 0.5, h: h * 0.34, fontSize: 13, color: C.background1 });
+}
+const R_ = String.raw;
+
 // ---------------- Capitolo 3 ----------------
 pres.addSection({ title: CAPSEC["3"] });
 riepilogoCap("3", "Capitolo 3 – Utenti, permessi e proprietà dei file",
-  "Apache parte come root, poi risponde alle richieste con un utente senza privilegi: deve essere dedicato e i file di Apache devono essere di root.",
+  "Apache parte come root, perché solo root può aprire le porte 80 e 443, ma a rispondere alle richieste sono i processi figli, i più esposti agli attacchi: per questo girano con un utente dedicato e senza privilegi, e i file di Apache sono di root, così non possono modificarli.",
   "Capitolo 3. Sette raccomandazioni erano già soddisfatte: core dump, lock, PID e scoreboard non creano file pericolosi, e le cartelle conf e htdocs sono montate in sola lettura, quindi nessun processo può scriverci anche se i permessi sembrano 0777. La 3.13 non si applica perché non ci sono applicazioni con cartelle scrivibili. Cinque raccomandazioni non erano soddisfatte: Apache usava l'utente condiviso daemon e i file appartenevano a www-data.",
   [
     ["3.6", "Nessuna scrittura per gli altri", "ok", "conf/ e htdocs/ in sola lettura"],
@@ -614,70 +650,106 @@ riepilogoCap("3", "Capitolo 3 – Utenti, permessi e proprietà dei file",
     ["3.5", "Gruppo dei file root", "mod", "www-data, staff → root"],
   ]);
 {
-  const s = capSlide("3", "Utente dedicato per Apache (3.1-3.3)",
-    "Il processo padre di Apache gira come root, che serve per aprire le porte e leggere la chiave; i processi figli rispondono alle richieste e sono quelli esposti agli attacchi. Giravano come daemon, un utente condiviso con altri servizi: il CIS lo vieta, perché chi compromette Apache otterrebbe anche i file di quei servizi. Nel Dockerfile groupadd -r crea il gruppo di sistema apache; useradd -r crea l'utente di sistema apache, con UID sotto 1000, nel gruppo apache, con cartella /var/www e con shell /usr/sbin/nologin, cioè senza possibilità di aprire una sessione. Senza password l'account risulta bloccato. In httpd.conf User e Group diventano apache. docker top mostra il padre come root e i figli con UID 999, cioè apache; passwd -S mostra L, account bloccato.");
-  confronto(s, 0.6, 1.9, 7.4, [
-    ["User / Group (3.1)", "daemon", "apache"],
-    ["Tipo di utente (3.1)", "condiviso", "dedicato, UID 999"],
-    ["Shell (3.2)", "daemon: nologin", "apache: nologin"],
-    ["Account (3.3)", "daemon: bloccato", "apache: bloccato"],
-  ], { rh: 0.68, gap: 0.17 });
-  perche(s, 0.6, 5.55, 7.4, 1.1, "I processi figli sono quelli esposti: devono avere meno privilegi possibile e non condividere l'utente con altri servizi.", "Perché", 13);
+  const [s, y0] = slideCIS("3", "Utente dedicato per Apache (3.1)", [
+    ["3.1", "Apache viene avviato come root, perché solo root può aprire le porte 80 e 443, ma le richieste le servono i processi figli, i più esposti agli attacchi, che girano con l'utente e il gruppo indicati dalle direttive User e Group. Il CIS chiede che questo utente non sia root e che lo usi solo Apache, quindi non daemon o nobody, già usati da altri servizi: chi compromette Apache otterrebbe anche i loro file e processi. Deve inoltre essere un utente di sistema, con UID sotto 1000, la fascia riservata ai servizi, mentre gli utenti delle persone partono da 1000."],
+  ], "Prima i processi figli giravano come daemon, un utente condiviso con altri servizi. L'immagine ufficiale va estesa con un Dockerfile, un file nuovo. FROM parte dall'immagine ufficiale usata finora. groupadd -r crea il gruppo di sistema apache; useradd -r crea l'utente di sistema apache, con UID sotto 1000, nel gruppo apache, con cartella /var/www e con la shell /usr/sbin/nologin, che serve per la 3.2. In httpd.conf, alle righe 210 e 211, User e Group passano da daemon ad apache. docker top mostra il processo padre come root e i figli con UID 999, cioè apache.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "docker/Dockerfile: file nuovo, tutte le righe sono aggiunte (in verde)"],
+    ["+", "FROM httpd:2.4.49"],
+    ["+", "# CIS 3.1-3.3: utente di sistema dedicato, senza shell, con account bloccato"],
+    ["+", "RUN groupadd -r apache \\"],
+    ["+", " && useradd -r -g apache -d /var/www -s /usr/sbin/nologin apache"],
+    ["c", "groupadd -r: gruppo di sistema; useradd -r: utente di sistema (UID sotto 1000)"],
+    ["c", "-g gruppo apache, -d cartella /var/www, -s shell che rifiuta l'accesso (3.2)"],
+    "",
+    ["c", "httpd.conf (in rosso la riga di fabbrica, in verde quella nuova)"],
+    ["c", "riga 210: utente dei processi figli"],
+    ["-", "User daemon"],
+    ["+", "User apache"],
+    ["c", "riga 211: gruppo dei processi figli"],
+    ["-", "Group daemon"],
+    ["+", "Group apache"],
+  ], 10.5);
+  statCard(s, 8.75, y0, 3.95, 1.15, "daemon → apache", "utente e gruppo dei processi figli", 24);
   const K = C.accent6;
-  term(s, 8.3, 1.5, 4.4, 2.6, [
-    [{ text: "# docker/Dockerfile", color: K }],
-    "FROM httpd:2.4.49",
-    [{ text: "# gruppo e utente di sistema apache", color: K }],
-    "RUN groupadd -r apache \\",
-    " && useradd -r -g apache \\",
-    "    -d /var/www \\",
-    "    -s /usr/sbin/nologin apache",
-    [{ text: "# httpd.conf", color: K }],
-    [{ text: "User apache", color: C.accent3 }],
-    [{ text: "Group apache", color: C.accent3 }],
-  ], { size: 11 });
-  term(s, 8.3, 4.25, 4.4, 2.4, [
+  term(s, 8.75, y0 + 1.3, 3.95, H - 1.3, [
     [{ text: "$ ", color: C.accent2 }, { text: "docker top apache-hw3 -eo user,pid,comm" }],
     "USER  PID    COMMAND",
     [{ text: "root  69789  httpd", color: C.accent2 }, { text: "  # padre", color: K }],
-    [{ text: "999   69806  httpd", color: C.accent3 }, { text: "  # figli = apache", color: K }],
+    [{ text: "999   69806  httpd", color: C.accent3 }, { text: "  # figli", color: K }],
     [{ text: "999   69807  httpd", color: C.accent3 }],
     [{ text: "999   69812  httpd", color: C.accent3 }],
-    [{ text: "$ ", color: C.accent2 }, { text: "docker exec apache-hw3 passwd -S apache" }],
-    [{ text: "apache " }, { text: "L", color: C.accent3, bold: true }, { text: " 11/26/2026 -1 -1 -1 -1" }],
-    [{ text: "# L = account bloccato (locked)", color: K }],
+    [{ text: "# 999 = UID di apache, sotto 1000", color: K }],
   ], { size: 10.5 });
 }
 {
-  const s = capSlide("3", "File di Apache di proprietà di root (3.4-3.5)",
-    "Nell'immagine ufficiale i file di Apache appartenevano all'utente www-data e, per le icone, all'utente 504 di chi aveva creato l'archivio; il gruppo era www-data o staff. Il CIS vuole che solo root possa modificare programmi e configurazione: se i file appartenessero a un altro utente, chi controlla quell'utente potrebbe cambiarli. Nel Dockerfile chown -R root:root rende root proprietario di tutta la cartella di Apache. In compose.yaml l'immagine ora viene costruita dalla cartella docker, e docker compose up -d --build la ricostruisce e ricrea il container. Il comando find dell'Audit del CIS cerca i file che non appartengono a root: ora non trova nulla.");
-  confronto(s, 0.6, 1.9, 7.4, [
-    ["Proprietario (3.4)", "www-data, 504", "root"],
-    ["Gruppo (3.5)", "www-data, staff", "root"],
-    ["File non di root (find)", "molti file", "nessun file"],
-  ], { rh: 0.75, gap: 0.2 });
-  perche(s, 0.6, 4.8, 7.4, 1.85, "Solo root deve poter modificare programmi e configurazione: se i file appartenessero a un altro utente, chi controlla quell'utente potrebbe cambiarli.");
-  const K = C.accent6;
-  term(s, 8.3, 1.5, 4.4, 3.55, [
-    [{ text: "# docker/Dockerfile", color: K }],
-    [{ text: "RUN chown -R root:root /usr/local/apache2", color: C.accent3 }],
-    [{ text: "# compose.yaml: immagine dal Dockerfile", color: K }],
-    "build: ./docker",
-    [{ text: "$ ", color: C.accent2 }, { text: "docker compose up -d --build" }],
+  const [s, y0] = slideCIS("3", "Shell non valida e account bloccato (3.2-3.3)", [
+    ["3.2", "L'utente apache serve a far girare il server, non a entrare nel sistema: per questo il CIS chiede di assegnargli come shell /sbin/nologin, un programma che rifiuta l'accesso, oppure un file non valido come /dev/null. Così anche chi ne ottenesse le credenziali non potrebbe aprire una sessione."],
+    ["3.3", "Come difesa in più, l'account apache non deve avere una password valida ma essere bloccato con passwd -l: nessuno può entrare con una password né diventare apache con il comando su. Chi deve agire come apache usa sudo, che chiede la propria password e non quella di apache."],
+  ], "Le due raccomandazioni sono soddisfatte dalla stessa riga del Dockerfile che crea l'utente. L'opzione -s /usr/sbin/nologin assegna come shell il programma che rifiuta l'accesso. useradd senza l'opzione -p crea l'account senza password, quindi già bloccato: passwd -l non serve. I comandi dell'Audit del CIS lo confermano: in /etc/passwd l'ultimo campo della riga di apache è /usr/sbin/nologin, e passwd -S mostra L, cioè account bloccato. MSYS_NO_PATHCONV=1 impedisce a Git Bash di trasformare /etc/passwd in un percorso Windows. Anche l'utente daemon usato prima aveva nologin ed era bloccato: le due regole andavano garantite per il nuovo utente.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "docker/Dockerfile, riga 4: l'utente apache nasce già conforme"],
+    ["+", " && useradd -r -g apache -d /var/www -s /usr/sbin/nologin apache"],
+    ["c", "-s /usr/sbin/nologin: la shell è il programma che rifiuta l'accesso (3.2)"],
+    ["c", "nessuna opzione -p: l'account nasce senza password, quindi bloccato,"],
+    ["c", "e passwd -l non serve (3.3)"],
     "",
-    [{ text: "# Audit CIS 3.4: file non di root", color: K }],
-    [{ text: "$ ", color: C.accent2 }, { text: "docker exec apache-hw3 \\" }],
-    "    find /usr/local/apache2 \\",
+    ["c", "Audit del CIS, eseguito nel container"],
+    ["$", "MSYS_NO_PATHCONV=1 docker exec apache-hw3 grep '^apache:' /etc/passwd"],
+    ["c", "l'ultimo campo della riga è la shell: /usr/sbin/nologin"],
+    ["$", "docker exec apache-hw3 passwd -S apache"],
+    ["r", [{ text: "apache " }, { text: "L", color: C.accent3, bold: true }, { text: " 11/26/2026 -1 -1 -1 -1" }]],
+    ["c", "L = account bloccato (locked)"],
+  ], 12);
+  const h = (H - 0.15) / 2;
+  perche(s, 8.75, y0, 3.95, h, "Anche daemon aveva la shell /usr/sbin/nologin ed era bloccato: le stesse regole andavano garantite per il nuovo utente apache.", "Prima: utente daemon", 13);
+  perche(s, 8.75, y0 + h + 0.15, 3.95, h, "Shell /usr/sbin/nologin, nessuna password, account bloccato (L): l'utente apache non può essere usato per entrare nel sistema.", "Dopo: utente apache", 13);
+}
+{
+  const [s, y0] = slideCIS("3", "File di Apache di proprietà di root (3.4-3.5)", [
+    ["3.4", "Tutte le cartelle e i file del software Apache in /usr/local/apache2, cioè programmi, moduli e configurazione, devono appartenere a root. Il proprietario di un file può sempre cambiarne contenuto e permessi: se fosse un altro utente, chi riesce a controllare quell'utente potrebbe modificare Apache."],
+    ["3.5", "Per lo stesso motivo anche il gruppo di quei file deve essere root, perché i permessi del gruppo valgono per tutti i suoi membri. Il CIS prevede una sola eccezione: la document root, htdocs, quando un gruppo di redattori deve aggiornare i contenuti del sito."],
+  ], "Nell'immagine ufficiale i file di Apache appartenevano all'utente www-data e, per le icone, all'utente 504 di chi aveva creato l'archivio; il gruppo era www-data o staff. Nel Dockerfile chown -R root:root rende root proprietario e gruppo di tutta la cartella di Apache. In compose.yaml, alla riga 5, l'immagine non è più quella ufficiale così com'è ma viene costruita dalla cartella docker, con il nome scritto alla riga 6; docker compose up -d --build ricostruisce l'immagine e ricrea il container. I due comandi find dell'Audit del CIS cercano i file che non appartengono a root, come utente e come gruppo, escludendo htdocs per il gruppo: ora non trovano nulla.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "docker/Dockerfile, righe 5-6 aggiunte (in verde)"],
+    ["+", "# CIS 3.4-3.5: file di Apache di proprietà root:root"],
+    ["+", "RUN chown -R root:root /usr/local/apache2"],
+    ["c", "chown -R: proprietario e gruppo root su tutta la cartella e le sottocartelle"],
+    "",
+    ["c", "compose.yaml, servizio apache (in rosso la riga di fabbrica)"],
+    ["c", "riga 5: l'immagine si costruisce dal Dockerfile della cartella docker"],
+    ["-", "image: httpd:2.4.49"],
+    ["+", "build: ./docker  # CIS 3.1-3.5: immagine ufficiale + utente apache, file root:root"],
+    ["c", "riga 6: nome dell'immagine costruita"],
+    ["+", "image: apache-hw3:2.4.49-cis"],
+    "",
+    ["c", "ricostruisce l'immagine e ricrea il container"],
+    ["$", "docker compose up -d --build"],
+  ], 10.5);
+  perche(s, 8.75, y0, 3.95, 1.3, "File dell'utente www-data, le icone dell'utente 504; gruppo www-data o staff.", "Prima", 13);
+  const K = C.accent6;
+  term(s, 8.75, y0 + 1.45, 3.95, H - 1.45, [
+    [{ text: "# Audit 3.4: file non di root", color: K }],
+    [{ text: "$ ", color: C.accent2 }, { text: "MSYS_NO_PATHCONV=1 docker exec \\" }],
+    "    apache-hw3 find /usr/local/apache2 \\",
     "    \\! -user root -ls",
     [{ text: "(nessun risultato)", color: C.accent3, bold: true }],
-  ], { size: 11 });
-  perche(s, 8.3, 5.2, 4.4, 1.45, "conf/ e htdocs/ sembrano 0777 (bind mount da Windows), ma sono in sola lettura.", "Già conformi: 3.6 e 3.11", 12);
+    [{ text: "# Audit 3.5: gruppo diverso da root", color: K }],
+    [{ text: "$ ", color: C.accent2 }, { text: "MSYS_NO_PATHCONV=1 docker exec \\" }],
+    "    apache-hw3 find /usr/local/apache2 \\",
+    "    -path /usr/local/apache2/htdocs \\",
+    "    -prune -o \\! -group root -ls",
+    [{ text: "(nessun risultato)", color: C.accent3, bold: true }],
+  ], { size: 10 });
 }
 
 // ---------------- Capitolo 4 ----------------
 pres.addSection({ title: CAPSEC["4"] });
 riepilogoCap("4", "Capitolo 4 – Controllo degli accessi",
-  "Si nega tutto per default e si apre solo ciò che serve; i file .htaccess non possono cambiare la configurazione.",
+  "Il controllo degli accessi decide quali cartelle del server si possono raggiungere dal web. Il CIS chiede di negare tutto per default, a partire dalla radice del file system, di aprire solo le cartelle del sito e di impedire ai file .htaccess di cambiare la configurazione.",
   "Il capitolo 4 era già conforme con la configurazione predefinita di Apache 2.4: la radice del file system è negata, si usa la sintassi moderna Require e non Order, Allow, Deny, e AllowOverride è None su tutte le cartelle, quindi un file .htaccess non può cambiare la configurazione. httpd-userdir.conf contiene AllowOverride diversi, ma non è incluso nella configurazione attiva.",
   [
     ["4.1", "Accesso alla radice del file system negato", "ok", "<Directory /> con Require all denied"],
@@ -689,7 +761,7 @@ riepilogoCap("4", "Capitolo 4 – Controllo degli accessi",
 // ---------------- Capitolo 5 ----------------
 pres.addSection({ title: CAPSEC["5"] });
 riepilogoCap("5", "Capitolo 5 – Funzionalità, contenuti e opzioni",
-  "Il capitolo più lungo: si spengono opzioni, contenuti di esempio, metodi e versioni di HTTP non necessari, si proteggono i file sensibili.",
+  "È il capitolo più lungo e riduce ciò che il server sa fare e mostra: si disattivano opzioni non necessarie, contenuti di esempio, metodi e versioni vecchie di HTTP, si bloccano i file sensibili come .git e i backup e si aggiungono header che proteggono il browser.",
   "Il capitolo 5 ha 18 raccomandazioni. Solo due erano già soddisfatte: cgi-bin aveva già Options None e i file .ht* erano già protetti dalla configurazione predefinita. La 5.15 è coperta da un controllo equivalente di Docker. Le altre 15 hanno richiesto una modifica, raggruppate per argomento nelle slide successive.",
   [
     ["5.3", "Opzioni minime sulle altre cartelle", "ok", "cgi-bin già Options None"],
@@ -712,111 +784,157 @@ riepilogoCap("5", "Capitolo 5 – Funzionalità, contenuti e opzioni",
     ["5.18", "Permissions-Policy impostato", "mod", "header assente"],
   ]);
 {
-  const s = capSlide("5", "Opzioni e contenuti predefiniti (5.1-5.2, 5.4-5.6)",
-    "Le opzioni delle cartelle ora sono tutte None: Indexes mostrava l'elenco dei file delle cartelle senza index.html, FollowSymLinks faceva seguire i link simbolici, che possono portare fuori dal sito. La pagina 'It works!' rivela un'installazione standard ed è stata sostituita con una pagina del laboratorio. Gli script CGI di esempio printenv e test-cgi venivano restituiti come codice sorgente, perché i CGI non sono attivi; se eseguiti stamperebbero le variabili d'ambiente del server. Li abbiamo rimossi dall'immagine nel Dockerfile con rm -f, che cancella i file senza chiedere conferma. Il manuale e le pagine di stato non erano presenti o non erano inclusi.");
-  confronto(s, 0.6, 1.9, 7.2, [
-    ["Options su / (5.1)", "FollowSymLinks", "None"],
-    ["Options su htdocs (5.2)", "Indexes FollowSymLinks", "None"],
-    ["Pagina iniziale (5.4)", "It works!", "pagina del lab"],
-    ["/cgi-bin/printenv (5.5)", "200, sorgente", "404"],
-    ["/cgi-bin/test-cgi (5.6)", "200, sorgente", "404"],
-  ], { rh: 0.72, gap: 0.15, fs: 14, lw: 2.6 });
-  const K = C.accent6;
-  term(s, 8.2, 1.5, 4.5, 2.35, [
-    [{ text: "# httpd.conf (5.1, 5.2)", color: K }],
-    "<Directory />",
-    [{ text: "    Options None", color: C.accent3 }],
-    "<Directory \"/usr/local/apache2/htdocs\">",
-    [{ text: "    Options None", color: C.accent3 }],
-  ], { size: 11 });
-  term(s, 8.2, 4.0, 4.5, 2.65, [
-    [{ text: "# docker/Dockerfile (5.5, 5.6)", color: K }],
-    [{ text: "# rm -f: cancella senza chiedere conferma", color: K }],
-    "RUN rm -f \\",
-    "  /usr/local/apache2/cgi-bin/printenv \\",
-    "  /usr/local/apache2/cgi-bin/printenv.vbs \\",
-    "  /usr/local/apache2/cgi-bin/printenv.wsf \\",
-    "  /usr/local/apache2/cgi-bin/test-cgi",
-  ], { size: 11 });
+  const [s, y0] = slideCIS("5", "Opzioni delle cartelle (5.1-5.2)", [
+    ["5.1", "La direttiva Options attiva funzioni speciali in una cartella, come l'elenco dei file (Indexes) o i link simbolici (FollowSymLinks). Il CIS chiede di impostare Options None nel blocco <Directory />, che riguarda la radice dell'intero file system, così che per default nessuna di queste funzioni sia attiva."],
+    ["5.2", "Anche nella cartella del sito, la document root, Options deve essere None. Il CIS ammette al massimo MultiViews, che sceglie in automatico la versione di una pagina, per esempio quella nella lingua del visitatore, e serve solo ai siti multilingua."],
+  ], "Nel blocco della radice del file system non c'era nessuna direttiva Options, quindi valeva il predefinito di Apache, FollowSymLinks: abbiamo aggiunto Options None alla riga 250. Nella cartella del sito, alla riga 281, Options Indexes FollowSymLinks è diventato Options None. Indexes mostrava l'elenco dei file nelle cartelle senza index.html; FollowSymLinks faceva seguire i link simbolici, che possono portare fuori dal sito. La cartella cgi-bin aveva già Options None di fabbrica: è la 5.3, già conforme.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf (in rosso la riga di fabbrica, in verde quella nuova)"],
+    ["c", "righe 248-253, la radice del file system (5.1)"],
+    ["=", "<Directory />"],
+    ["=", "    AllowOverride none"],
+    ["+", "    Options None"],
+    ["=", "    Require all denied"],
+    ["=", "</Directory>"],
+    ["c", "senza la riga 250 valeva il predefinito di Apache: FollowSymLinks"],
+    "",
+    ["c", "riga 281 (di fabbrica 279), la cartella del sito (5.2)"],
+    ["=", "<Directory \"/usr/local/apache2/htdocs\">"],
+    ["-", "    Options Indexes FollowSymLinks"],
+    ["+", "    Options None"],
+  ], 12);
+  const h = (H - 0.15) / 2;
+  perche(s, 8.75, y0, 3.95, h, "In una cartella senza index.html Apache mostrava l'elenco di tutti i file, compresi backup e file dimenticati.", "Indexes", 13);
+  perche(s, 8.75, y0 + h + 0.15, 3.95, h, "Un link simbolico nel sito può puntare a file di sistema, come /etc/passwd: Apache lo seguirebbe e servirebbe il file.", "FollowSymLinks", 13);
 }
 {
-  const s = capSlide("5", "Metodi HTTP limitati (5.7)",
-    "Ammettere solo i metodi necessari riduce la superficie d'attacco: PUT e DELETE permetterebbero di caricare o cancellare file se un modulo come WebDAV li abilitasse. Prima PUT e DELETE ricevevano 405 solo perché nessun modulo li gestiva; ora li rifiuta una regola esplicita con 403. Require all granted sta dentro un blocco Limit che vale solo per GET, POST e OPTIONS; per tutti gli altri metodi vale Require all denied. GET comprende anche HEAD. L'esempio del CIS alla lettera non funzionava: lo vediamo nella slide sugli esempi del CIS.");
-  term(s, 0.6, 1.5, 6.0, 4.0, [
-    [{ text: "# httpd.conf, htdocs e cgi-bin", color: C.accent6 }],
-    "<Directory \"/usr/local/apache2/htdocs\">",
-    "    Options None",
-    "    AllowOverride None",
-    [{ text: "    <Limit GET POST OPTIONS>", color: C.accent3 }],
-    [{ text: "        Require all granted", color: C.accent3 }],
-    [{ text: "    </Limit>", color: C.accent3 }],
-    [{ text: "    <LimitExcept GET POST OPTIONS>", color: C.accent2 }],
-    [{ text: "        Require all denied", color: C.accent2 }],
-    [{ text: "    </LimitExcept>", color: C.accent2 }],
-    "</Directory>",
-  ], { size: 13 });
-  txt(s, "GET comprende anche HEAD", { x: 0.6, y: 5.65, w: 6.0, h: 0.35, fontSize: 13, italic: true, color: C.accent5 });
-  confronto(s, 7.0, 1.9, 5.7, [
-    ["GET, POST, OPTIONS", "200", "200"],
-    ["PUT, DELETE", "405", "403"],
-  ], { lw: 2.1, rh: 0.75, gap: 0.2, fs: 18 });
-  perche(s, 7.0, 3.9, 5.7, 2.75, "PUT e DELETE permetterebbero di caricare o cancellare file se un modulo li abilitasse. Prima il 405 dipendeva solo dal fatto che nessun modulo li gestiva: ora li blocca una regola esplicita.");
+  const [s, y0] = slideCIS("5", "Contenuti predefiniti rimossi (5.4-5.6)", [
+    ["5.4", "Apache viene installato con contenuti di esempio, come la pagina di benvenuto, il manuale e alcune pagine dimostrative. Il CIS chiede di rimuovere quelli che non servono, perché rivelano che l'installazione è quella standard e a volte espongono informazioni o codice vulnerabile."],
+    ["5.5", "Tra questi contenuti c'è printenv, uno script CGI di esempio che, se eseguito, mostra a chiunque tutte le variabili d'ambiente del server: il CIS chiede di eliminarlo."],
+    ["5.6", "Allo stesso modo va eliminato test-cgi, l'altro script CGI di esempio, che mostra a chi lo richiama informazioni sul server e sulla richiesta."],
+  ], "La pagina It works! rivela un'installazione standard di Apache: index.html è stato sostituito con una pagina del laboratorio. Gli script CGI di esempio printenv e test-cgi venivano restituiti come codice sorgente, perché i CGI non sono attivi; se eseguiti stamperebbero le variabili d'ambiente del server. Li abbiamo rimossi dall'immagine nel Dockerfile, alle righe 7-9, con rm -f, che cancella i file senza chiedere conferma; printenv.vbs e printenv.wsf sono le versioni dello script per Windows. Ora rispondono 404. Il manuale e le pagine di stato non erano presenti o non erano inclusi.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "htdocs/index.html: la pagina di benvenuto, sostituita (5.4)"],
+    ["-", "<html><body><h1>It works!</h1></body></html>"],
+    ["+", "<!DOCTYPE html>"],
+    ["+", "<html lang=\"it\">"],
+    ["+", "<head><meta charset=\"utf-8\"><title>HW3 System Security</title></head>"],
+    ["+", "<body><h1>HW3 - Apache con HTTPS</h1><p>Sito di laboratorio.</p></body>"],
+    ["+", "</html>"],
+    "",
+    ["c", "docker/Dockerfile, righe 7-9 aggiunte (5.5, 5.6)"],
+    ["+", "# CIS 5.5-5.6: script CGI di esempio rimossi"],
+    ["+", "RUN rm -f /usr/local/apache2/cgi-bin/printenv /usr/local/apache2/cgi-bin/printenv.vbs \\"],
+    ["+", "          /usr/local/apache2/cgi-bin/printenv.wsf /usr/local/apache2/cgi-bin/test-cgi"],
+    ["c", "rm -f: cancella i file senza chiedere conferma"],
+    ["c", "printenv.vbs e printenv.wsf: le versioni dello script per Windows"],
+  ], 10.5);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["/cgi-bin/printenv", "200", "404"], ["/cgi-bin/test-cgi", "200", "404"]], { h1: "Richiesta", c1: 2.15 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "I due script venivano restituiti come codice sorgente, perché i CGI non sono attivi; se eseguiti stamperebbero le variabili d'ambiente del server.", "Prima", 13);
 }
 {
-  const s = capSlide("5", "TRACE e versioni vecchie di HTTP (5.8-5.9)",
-    "TRACE rimanda al client la richiesta ricevuta, header compresi: con il Cross-Site Tracing uno script può leggere anche i cookie HttpOnly. Lo spegne TraceEnable off. HTTP/1.0 e 0.9 non hanno l'header Host e sono usati soprattutto da strumenti automatici: per rifiutarli serve mod_rewrite, che abbiamo caricato. RewriteEngine On attiva il motore delle regole; RewriteCond controlla THE_REQUEST, cioè la prima riga della richiesta, per esempio GET / HTTP/1.1: se non termina con HTTP/1.1, la RewriteRule risponde 403 Forbidden, che è il significato del flag F. Le regole scritte a livello di server non vengono ereditate dai virtual host: in entrambi servono RewriteEngine On e RewriteOptions Inherit.");
-  confronto(s, 0.6, 1.9, 7.4, [
-    ["TRACE (5.8)", "200", "405"],
-    ["Richiesta HTTP/1.0 (5.9)", "200", "403"],
-    ["Richiesta HTTP/1.1", "200", "200"],
-  ], { rh: 0.75, gap: 0.2, fs: 18 });
-  perche(s, 0.6, 4.8, 7.4, 1.85, "Con TRACE uno script può leggere anche i cookie HttpOnly (Cross-Site Tracing). HTTP/1.0 non ha l'header Host ed è usato soprattutto da strumenti automatici.");
-  const K = C.accent6, V = C.accent3;
-  term(s, 8.3, 1.5, 4.4, 5.15, [
-    [{ text: "# httpd.conf, livello server", color: K }],
-    [{ text: "# 5.8: rifiuta il metodo TRACE", color: K }],
-    [{ text: "TraceEnable off", color: V }],
-    [{ text: "# carica mod_rewrite (tolto il #)", color: K }],
-    [{ text: "LoadModule rewrite_module \\", color: V }],
-    [{ text: "    modules/mod_rewrite.so", color: V }],
-    [{ text: "# 5.9: attiva le regole di riscrittura", color: K }],
-    "RewriteEngine On",
-    [{ text: "# se la prima riga della richiesta", color: K }],
-    [{ text: "# non termina con HTTP/1.1", color: K }],
-    [{ text: "RewriteCond %{THE_REQUEST} !HTTP/1\\.1$", color: V }],
-    [{ text: "# allora rispondi 403 Forbidden ([F])", color: K }],
-    [{ text: "RewriteRule .* - [F]", color: V }],
-    [{ text: "# nei due VirtualHost: eredita le regole", color: K }],
-    "RewriteEngine On",
-    [{ text: "RewriteOptions Inherit", color: C.accent2 }],
-  ], { size: 11 });
+  const [s, y0] = slideCIS("5", "Metodi HTTP limitati (5.7)", [
+    ["5.7", "Il metodo HTTP dice cosa chiede il client: GET legge una pagina, POST invia dati, OPTIONS chiede quali metodi sono ammessi. Il CIS chiede di accettare solo GET, HEAD, POST e OPTIONS con la direttiva <LimitExcept> e di rifiutare tutti gli altri, come PUT e DELETE, che servono a caricare e cancellare file sul server."],
+  ], "Ammettere solo i metodi necessari riduce la superficie d'attacco: PUT e DELETE permetterebbero di caricare o cancellare file se un modulo come WebDAV li abilitasse. Prima PUT e DELETE ricevevano 405 solo perché nessun modulo li gestiva; ora li rifiuta una regola esplicita con 403. Nella cartella del sito e in cgi-bin la riga Require all granted è stata sostituita da sei righe: Require all granted sta dentro un blocco Limit che vale solo per GET, POST e OPTIONS; per tutti gli altri metodi vale Require all denied. GET comprende anche HEAD. L'esempio del CIS alla lettera non funzionava: lo vediamo nella slide sugli esempi del CIS.");
+  const H = YB - y0;
+  const blocco = (righe, cart) => [
+    ["c", `righe ${righe}, dentro <Directory "/usr/local/apache2/${cart}">`],
+    ["-", "    Require all granted"],
+    ["+", "    <Limit GET POST OPTIONS>"],
+    ["+", "        Require all granted"],
+    ["+", "    </Limit>"],
+    ["+", "    <LimitExcept GET POST OPTIONS>"],
+    ["+", "        Require all denied"],
+    ["+", "    </LimitExcept>"],
+  ];
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf (in rosso la riga di fabbrica, in verde quelle nuove)"],
+    ...blocco("293-298 (di fabbrica 291)", "htdocs"),
+    "",
+    ...blocco("408-413 (di fabbrica 401)", "cgi-bin"),
+    ["c", "GET comprende anche HEAD"],
+  ], 10.5);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["GET, POST, OPTIONS", "200", "200"], ["PUT, DELETE", "405", "403"]], { h1: "Metodo", c1: 2.15 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "Prima il 405 dipendeva solo dal fatto che nessun modulo gestiva PUT e DELETE: ora li blocca una regola esplicita. L'esempio del CIS alla lettera non funzionava: lo vediamo più avanti.", "Perché", 13);
 }
 {
-  const s = capSlide("5", "File sensibili: .git, .svn ed estensioni (5.11-5.13)",
-    "Se un repository Git o Subversion finisce nella document root, chiunque può scaricare codice e cronologia, compresi eventuali segreti; e i file dimenticati, come i backup, verrebbero serviti. Abbiamo applicato i blocchi del CIS: FilesMatch e DirectoryMatch su .git e FilesMatch su .svn negano l'accesso. Poi una lista bianca: il primo FilesMatch nega tutti i file, il secondo riammette solo le estensioni previste, e solo con i metodi GET, POST e OPTIONS. Due adattamenti, spiegati nella prossima slide: l'espressione delle estensioni ammette anche il nome vuoto, così la home page funziona, e usa Require method al posto di Require all granted. In più una RewriteRule blocca .git e .svn prima dei controlli di accesso. Un 403 su un file inesistente conferma che la regola agisce prima di cercare il file.");
-  const K = C.accent6, V = C.accent3;
-  term(s, 0.6, 1.5, 7.4, 5.15, [
-    [{ text: "# rinforzo: blocca .git e .svn prima dei controlli di accesso", color: K }],
-    [{ text: "RewriteRule \"/\\.(git|svn)(/|$)\" - [F]", color: C.accent2 }],
-    [{ text: "# 5.11: .git", color: K }],
-    [{ text: "<FilesMatch \"/\\.git\">", color: V }, { text: "      Require all denied  </FilesMatch>" }],
-    [{ text: "<DirectoryMatch \"/\\.git\">", color: V }, { text: "  Require all denied  </DirectoryMatch>" }],
-    [{ text: "# 5.12: .svn", color: K }],
-    [{ text: "<FilesMatch \"/\\.svn\">", color: V }, { text: "      Require all denied  </FilesMatch>" }],
-    [{ text: "# 5.13: prima si nega ogni file", color: K }],
-    [{ text: "<FilesMatch \"^.*$\">", color: V }],
-    "    Require all denied",
-    [{ text: "</FilesMatch>", color: V }],
-    [{ text: "# poi si riammettono solo le estensioni previste", color: K }],
-    [{ text: "<FilesMatch \"^(.*\\.(css|html?|js|pdf|txt|xml|xsl|gif|ico|jpe?g|png))?$\">", color: V }],
-    [{ text: "    Require method GET POST OPTIONS", color: C.accent2 }],
-    [{ text: "</FilesMatch>", color: V }],
-  ], { size: 10.5 });
-  const data = [[head("Richiesta"), head("Prima"), head("Dopo")]];
-  [["/.git/config", "200", "403"], ["/.svn/entries", "200", "403"], ["/backup.bak", "200", "403"], ["/ e /index.html", "200", "200"]].forEach(([r, a, b]) =>
-    data.push([cell(r, { fontFace: MONO, fontSize: 12 }), cell(a, { bold: true, color: C.accent4, align: "center" }), cell(b, { bold: true, color: C.accent3, align: "center" })]));
-  s.addTable(data, tableOpts(8.35, 1.5, 4.35, [2.15, 1.1, 1.1], 0.46));
-  perche(s, 8.35, 4.0, 4.35, 2.65, ".git e .svn contengono codice e cronologia, a volte segreti. I file dimenticati (.bak, .sql, .conf) verrebbero scaricati: si ammettono solo le estensioni previste.", "Perché", 13);
+  const [s, y0] = slideCIS("5", "TRACE e versioni vecchie di HTTP (5.8-5.9)", [
+    ["5.8", "TRACE è un metodo di diagnosi con cui il server rimanda al client la richiesta ricevuta, header compresi. Con il Cross-Site Tracing uno script malevolo può sfruttarlo per leggere anche i cookie protetti da HttpOnly: per questo il CIS chiede di disattivarlo con TraceEnable off."],
+    ["5.9", "HTTP/1.1 è lo standard dal 1999, mentre HTTP/1.0 e 0.9 non hanno l'header Host e oggi li usano quasi solo strumenti automatici. Il CIS chiede quindi di rifiutare, con mod_rewrite, le richieste che non dichiarano HTTP/1.1."],
+  ], "TraceEnable off spegne TRACE, che ora riceve 405. Per rifiutare le versioni vecchie di HTTP serve mod_rewrite: alla riga 199 abbiamo tolto il cancelletto per caricarlo. RewriteEngine On attiva il motore delle regole; RewriteCond controlla THE_REQUEST, cioè la prima riga della richiesta, per esempio GET / HTTP/1.1: se non termina con HTTP/1.1, la RewriteRule risponde 403 Forbidden, che è il significato del flag F. Le regole scritte a livello di server non vengono ereditate dai virtual host: in entrambi, quello della porta 80 in httpd.conf e quello HTTPS in httpd-ssl.conf, servono RewriteEngine On e RewriteOptions Inherit.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf (in rosso la riga di fabbrica, in verde quella nuova)"],
+    ["c", "riga 199: carica mod_rewrite, necessario per la 5.9"],
+    ["-", "#LoadModule rewrite_module modules/mod_rewrite.so"],
+    ["+", "LoadModule rewrite_module modules/mod_rewrite.so"],
+    ["c", "righe 564-570, aggiunte in fondo al file"],
+    ["+", "# CIS 5.8: metodo TRACE disabilitato"],
+    ["+", "TraceEnable off"],
+    ["+", ""],
+    ["+", "# CIS 5.9: accettate solo richieste HTTP/1.1"],
+    ["+", "RewriteEngine On"],
+    ["+", R_`RewriteCond %{THE_REQUEST} !HTTP/1\.1$`],
+    ["+", "RewriteRule .* - [F]"],
+    ["c", "se la prima riga della richiesta non termina con HTTP/1.1, rispondi 403"],
+    ["c", "nei VirtualHost, httpd.conf righe 631-632 e httpd-ssl.conf righe 129-130:"],
+    ["+", "    RewriteEngine On"],
+    ["+", "    RewriteOptions Inherit"],
+  ], 10.5);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["TRACE", "200", "405"], ["HTTP/1.0", "200", "403"], ["HTTP/1.1", "200", "200"]], { h1: "Richiesta", c1: 2.15 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "Le regole di mod_rewrite scritte a livello di server non valgono nei VirtualHost: senza Inherit il sito HTTPS non le applicherebbe.", "RewriteOptions Inherit", 13);
+}
+{
+  const [s, y0] = slideCIS("5", "File .git e .svn bloccati (5.11-5.12)", [
+    ["5.11", "Git conserva nella cartella nascosta .git tutto il codice e la cronologia di un progetto, a volte anche password e chiavi. Se questa cartella finisce nella document root chiunque può scaricarla: per questo il CIS chiede di negare l'accesso a file e cartelle .git con FilesMatch e DirectoryMatch."],
+    ["5.12", "Subversion, un altro sistema di versionamento, usa allo stesso modo le cartelle .svn, e il CIS chiede di negarne l'accesso con FilesMatch."],
+  ], "Abbiamo applicato i blocchi del CIS, aggiunti in fondo a httpd.conf: FilesMatch e DirectoryMatch su .git e FilesMatch su .svn negano l'accesso con Require all denied. In più, alla riga 573, una RewriteRule blocca .git e .svn in qualsiasi punto del percorso: agisce prima dei controlli di accesso, e il motivo lo vediamo nella slide sugli esempi del CIS. Un 403 su un file inesistente conferma che la regola agisce prima di cercare il file.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 572-586, aggiunte in fondo al file (in verde)"],
+    ["+", "# CIS 5.11-5.12: rinforzo, blocca .git e .svn in qualsiasi punto del percorso"],
+    ["+", R_`RewriteRule "/\.(git|svn)(/|$)" - [F]`],
+    ["+", ""],
+    ["+", "# CIS 5.11: file e cartelle .git"],
+    ["+", R_`<FilesMatch "/\.git">`],
+    ["+", "    Require all denied"],
+    ["+", "</FilesMatch>"],
+    ["+", R_`<DirectoryMatch "/\.git">`],
+    ["+", "    Require all denied"],
+    ["+", "</DirectoryMatch>"],
+    ["+", ""],
+    ["+", "# CIS 5.12: file .svn"],
+    ["+", R_`<FilesMatch "/\.svn">`],
+    ["+", "    Require all denied"],
+    ["+", "</FilesMatch>"],
+  ], 10.5);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["/.git/config", "200", "403"], ["/.svn/entries", "200", "403"]], { h1: "Richiesta", c1: 2.15 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "La RewriteRule della riga 573 blocca .git e .svn prima dei controlli di accesso: senza, la regola delle estensioni della 5.13 riapriva i file .txt dentro .git.", "Perché la RewriteRule", 13);
+}
+{
+  const [s, y0] = slideCIS("5", "Solo le estensioni previste (5.13)", [
+    ["5.13", "Nella document root possono finire file che nessuno voleva pubblicare, come backup (.bak), copie di database (.sql) o configurazioni (.conf). Invece di elencare i tipi pericolosi, il CIS chiede una lista bianca: con FilesMatch si nega ogni file e poi si permettono solo le estensioni che fanno parte del sito."],
+  ], "Se un file dimenticato, come un backup, finisce nella document root, verrebbe servito a chiunque. La lista bianca è in due blocchi aggiunti in fondo a httpd.conf: il primo FilesMatch, righe 589-591, nega tutti i file; il secondo, righe 593-595, riammette solo le estensioni previste, e solo con i metodi GET, POST e OPTIONS. Due adattamenti rispetto all'esempio del CIS, spiegati nella prossima slide: l'espressione delle estensioni ammette anche il nome vuoto, così la richiesta di una cartella come la home page funziona, e usa Require method al posto di Require all granted, per non annullare la 5.7. Ora /backup.bak riceve 403, mentre la home page e index.html rispondono 200.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 589-595, aggiunte in fondo al file (in verde)"],
+    ["c", "righe 589-591: prima si nega ogni file"],
+    ["+", R_`<FilesMatch "^.*$">`],
+    ["+", "    Require all denied"],
+    ["+", "</FilesMatch>"],
+    ["c", "righe 593-595: poi si riammettono solo le estensioni previste"],
+    ["+", R_`<FilesMatch "^(.*\.(css|html?|js|pdf|txt|xml|xsl|gif|ico|jpe?g|png))?$">`],
+    ["+", "    Require method GET POST OPTIONS"],
+    ["+", "</FilesMatch>"],
+    "",
+    ["c", "il ? finale rende facoltativo il gruppo tra parentesi: è ammesso anche"],
+    ["c", "il nome vuoto, cioè la richiesta di una cartella come la home page /"],
+    ["c", "Require method: al posto di Require all granted, per non annullare la 5.7"],
+  ], 12);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["/backup.bak", "200", "403"], ["/", "200", "200"], ["/index.html", "200", "200"]], { h1: "Richiesta", c1: 2.15 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "L'esempio del CIS applicato alla lettera bloccava la home page e annullava la regola sui metodi della 5.7: lo vediamo nella prossima slide.", "Due adattamenti", 13);
 }
 {
   const s = capSlide("5", "Gli esempi del CIS vanno verificati",
@@ -841,71 +959,64 @@ riepilogoCap("5", "Capitolo 5 – Funzionalità, contenuti e opzioni",
   });
 }
 {
-  const s = capSlide("5", "Richieste per indirizzo IP rifiutate (5.14-5.15)",
-    "Worm e scanner automatici cercano i server per indirizzo IP, mentre gli utenti veri usano il nome del sito, che arriva nell'header Host. La regola di mod_rewrite del CIS ha due condizioni: l'header Host non inizia con localhost, senza distinguere maiuscole e minuscole (NC), e la pagina richiesta non è una pagina di errore. Se entrambe sono vere, la RewriteRule risponde 403 (F) e interrompe le altre regole (L). Ora 127.0.0.1 e un Host falso ricevono 403, localhost 200. La 5.15 chiede di indicare l'indirizzo IP nella direttiva Listen: nel container l'indirizzo della rete Docker cambia a ogni avvio e Listen 127.0.0.1 romperebbe l'inoltro delle porte. Il controllo equivalente è in compose.yaml, che pubblica le porte solo su 127.0.0.1 del PC: il server non è raggiungibile dalla rete.");
-  confronto(s, 0.6, 1.9, 7.6, [
-    ["https://localhost:8443/", "200", "200"],
-    ["https://127.0.0.1:8443/", "200", "403"],
-    ["Host: sito-falso.example", "200", "403"],
-  ], { lw: 3.0, rh: 0.72, gap: 0.18, fs: 18 });
-  perche(s, 0.6, 4.65, 7.6, 2.0, "Worm e scanner cercano i server per indirizzo IP; gli utenti veri usano il nome del sito (header Host).");
-  const K = C.accent6, V = C.accent3;
-  term(s, 8.5, 1.5, 4.2, 3.05, [
-    [{ text: "# httpd.conf, 5.14", color: K }],
-    [{ text: "# se l'host NON è localhost", color: K }],
-    [{ text: "RewriteCond %{HTTP_HOST} \\", color: V }],
-    [{ text: "    !^localhost [NC]", color: V }],
-    [{ text: "# e non è una pagina di errore", color: K }],
-    [{ text: "RewriteCond %{REQUEST_URI} \\", color: V }],
-    [{ text: "    !^/error [NC]", color: V }],
-    [{ text: "# allora rispondi 403 e fermati", color: K }],
-    [{ text: "RewriteRule ^.(.*) - [L,F]", color: V }],
-  ], { size: 11 });
-  card(s, 8.5, 4.7, 4.2, 1.95, { fill: C.background2 });
-  chip(s, 8.7, 4.85, 2.6, "5.15 · controllo equivalente", C.accent5, C.background1, 12);
-  txt(s, [{ text: "compose.yaml: ", options: { bold: true } }, { text: "- \"127.0.0.1:8443:443\"", options: { fontFace: MONO } }, { text: " · nel container l'IP cambia, Listen 127.0.0.1 romperebbe l'inoltro di Docker." }],
-    { x: 8.7, y: 5.3, w: 3.85, h: 1.3, fontSize: 12 });
+  const [s, y0] = slideCIS("5", "Richieste per indirizzo IP rifiutate (5.14-5.15)", [
+    ["5.14", "Quando un browser visita un sito scrive nell'header Host il nome che vuole raggiungere, mentre worm e scanner automatici provano gli indirizzi IP uno dopo l'altro e nell'header Host mettono l'indirizzo. Il CIS chiede di rifiutare con mod_rewrite le richieste che non usano il nome del sito."],
+    ["5.15", "Con Listen 80 Apache ascolta su tutte le interfacce di rete del server. Il CIS chiede di indicare nella direttiva Listen l'indirizzo IP preciso su cui rispondere, nella forma indirizzo:porta, e mai solo la porta o 0.0.0.0."],
+  ], "La regola di mod_rewrite del CIS, aggiunta in fondo a httpd.conf, ha due condizioni: l'header Host non inizia con localhost, senza distinguere maiuscole e minuscole (NC), e la pagina richiesta non è una pagina di errore. Se entrambe sono vere, la RewriteRule risponde 403 (F) e interrompe le altre regole (L). Ora 127.0.0.1 e un Host falso ricevono 403, localhost 200. Per la 5.15 la riga Listen 80 è rimasta invariata: nel container l'indirizzo della rete Docker cambia a ogni avvio e Listen 127.0.0.1 romperebbe l'inoltro delle porte. Il controllo equivalente è in compose.yaml, che pubblica le porte solo su 127.0.0.1 del PC: il server non è raggiungibile dalla rete.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 597-600, aggiunte in fondo al file (in verde)"],
+    ["+", "# CIS 5.14: rifiutate le richieste che non usano il nome del sito"],
+    ["+", "RewriteCond %{HTTP_HOST} !^localhost [NC]"],
+    ["+", "RewriteCond %{REQUEST_URI} !^/error [NC]"],
+    ["+", "RewriteRule ^.(.*) - [L,F]"],
+    ["c", "se l'host NON è localhost (NC: maiuscole e minuscole sono uguali)"],
+    ["c", "e la pagina richiesta non è una pagina di errore,"],
+    ["c", "allora rispondi 403 (F) e non applicare altre regole (L)"],
+    "",
+    ["c", "5.15: httpd.conf, riga 52, invariata"],
+    ["=", "Listen 80"],
+    ["c", "controllo equivalente già presente: compose.yaml, righe 13-15"],
+    ["=", "ports:"],
+    ["=", "  - \"127.0.0.1:8080:80\""],
+    ["=", "  - \"127.0.0.1:8443:443\""],
+  ], 11);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["localhost", "200", "200"], ["127.0.0.1", "200", "403"], ["Host falso", "200", "403"]], { h1: "Host", c1: 2.15 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "Nel container l'indirizzo IP cambia a ogni avvio: Listen 127.0.0.1 romperebbe l'inoltro delle porte di Docker. Le porte sono pubblicate solo su 127.0.0.1 del PC.", "5.15 · controllo equivalente", 13);
 }
 {
-  const s = capSlide("5", "Header di sicurezza (5.16-5.18)",
-    "Tre direttive Header in httpd.conf, a livello di server. Header always append aggiunge l'header anche alle risposte di errore. Content-Security-Policy con frame-ancestors 'self' impedisce ad altri siti di incorporare il nostro in un iframe, contro il clickjacking (5.16). Referrer-Policy no-referrer non comunica ad altri siti l'indirizzo di provenienza (5.17): il CIS non fissa il valore e rimanda a OWASP, che raccomanda no-referrer. Permissions-Policy nega posizione, fotocamera e microfono, che il sito non usa: le parentesi vuote significano nessuno (5.18). La verifica con curl -sI chiede solo gli header della risposta; --cacert indica la nostra Root CA e --ssl-revoke-best-effort evita l'errore di Windows sul controllo di revoca, che la nostra PKI non offre. Nella risposta c'è anche HSTS, del capitolo 7.");
-  const K = C.accent6, V = C.accent3;
-  term(s, 0.6, 1.5, 7.4, 1.35, [
-    [{ text: "# httpd.conf, livello server", color: K }],
-    [{ text: "Header always append Content-Security-Policy \"frame-ancestors 'self'\"", color: V }],
-    [{ text: "Header set Referrer-Policy \"no-referrer\"", color: V }],
-    [{ text: "Header set Permissions-Policy \"geolocation=(), camera=(), microphone=()\"", color: V }],
-  ], { size: 10.5 });
-  term(s, 0.6, 3.0, 7.4, 3.65, [
-    [{ text: "$ ", color: C.accent2 }, { text: "curl -sI --cacert client/root_ca.crt \\" }],
-    "    --ssl-revoke-best-effort https://localhost:8443/",
-    "HTTP/1.1 200 OK",
-    "Server: Apache",
-    [{ text: "Strict-Transport-Security: max-age=600", color: K }],
-    [{ text: "Content-Security-Policy: frame-ancestors 'self'", color: V }],
-    [{ text: "Referrer-Policy: no-referrer", color: V }],
-    [{ text: "Permissions-Policy: geolocation=(), camera=(), microphone=()", color: V }],
-    "Content-Type: text/html",
-  ], { size: 12 });
-  const hs = [
-    ["5.16", "Content-Security-Policy", "solo il sito stesso può incorporarlo: niente clickjacking"],
-    ["5.17", "Referrer-Policy", "l'indirizzo di provenienza non va ad altri siti"],
-    ["5.18", "Permissions-Policy", "negate posizione, fotocamera e microfono"],
-    ["7.11", "Strict-Transport-Security", "HSTS, nel capitolo 7"],
-  ];
-  hs.forEach(([c, h, b], i) => {
-    const y = 1.5 + i * 1.1;
-    chip(s, 8.4, y, 0.85, c, i < 3 ? C.accent1 : C.accent5, C.background1, 13);
-    txt(s, h, { x: 9.4, y: y - 0.02, w: 3.3, h: 0.4, fontSize: 15, bold: true, color: C.text2 });
-    txt(s, b, { x: 9.4, y: y + 0.38, w: 3.3, h: 0.6, fontSize: 12 });
-  });
-  txt(s, "Prima: nessuno dei tre header era presente", { x: 8.4, y: 5.95, w: 4.3, h: 0.6, fontSize: 14, bold: true, color: C.accent4, valign: "middle" });
+  const [s, y0] = slideCIS("5", "Header di sicurezza (5.16-5.18)", [
+    ["5.16", "Un sito malevolo può caricare il nostro in un frame invisibile e far cliccare l'utente su pulsanti che non vede: è il clickjacking. Il CIS chiede un header che vieti ad altri siti di inserire le nostre pagine in un frame, Content-Security-Policy con frame-ancestors oppure X-Frame-Options."],
+    ["5.17", "Quando si segue un link, il browser comunica al nuovo sito l'indirizzo della pagina di provenienza, che può contenere dati riservati. Il CIS chiede di inviare l'header Referrer-Policy, che stabilisce quanto di quell'indirizzo il browser può comunicare."],
+    ["5.18", "Il CIS chiede infine l'header Permissions-Policy, con cui il sito stabilisce quali funzioni del browser, come posizione, fotocamera e microfono, la pagina e i suoi frame possono usare."],
+  ], "Tre direttive Header aggiunte in fondo a httpd.conf, a livello di server. Header always append aggiunge l'header anche alle risposte di errore. frame-ancestors 'self' permette di incorporare il sito solo al sito stesso (5.16). Referrer-Policy no-referrer non comunica ad altri siti l'indirizzo di provenienza (5.17): il CIS non fissa il valore e rimanda a OWASP, che raccomanda no-referrer. Permissions-Policy nega posizione, fotocamera e microfono, che il sito non usa: le parentesi vuote significano nessuno (5.18). La verifica con curl -sI chiede solo gli header della risposta; --cacert indica la nostra Root CA e --ssl-revoke-best-effort evita l'errore di Windows sul controllo di revoca, che la nostra PKI non offre. Nella risposta c'è anche HSTS, del capitolo 7.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 602-607, aggiunte in fondo al file (in verde)"],
+    ["+", "# CIS 5.16: il sito può essere incorporato (iframe) solo da sé stesso"],
+    ["+", "Header always append Content-Security-Policy \"frame-ancestors 'self'\""],
+    ["+", "# CIS 5.17: il browser non invia l'indirizzo di provenienza ad altri siti"],
+    ["+", "Header set Referrer-Policy \"no-referrer\""],
+    ["+", "# CIS 5.18: negate al sito posizione, fotocamera e microfono"],
+    ["+", "Header set Permissions-Policy \"geolocation=(), camera=(), microphone=()\""],
+    ["$", "curl -sI --cacert client/root_ca.crt \\"],
+    ["o", "    --ssl-revoke-best-effort https://localhost:8443/"],
+    ["o", "HTTP/1.1 200 OK"],
+    ["o", "Server: Apache"],
+    ["o", "Strict-Transport-Security: max-age=600", { color: C.accent6 }],
+    ["o", "Content-Security-Policy: frame-ancestors 'self'", { color: C.accent3 }],
+    ["o", "Referrer-Policy: no-referrer", { color: C.accent3 }],
+    ["o", "Permissions-Policy: geolocation=(), camera=(), microphone=()", { color: C.accent3 }],
+  ], 10.5);
+  const h = (H - 0.15) / 2;
+  perche(s, 8.75, y0, 3.95, h, "frame-ancestors 'self': solo il sito stesso. no-referrer: nessun indirizzo inviato (valore di OWASP). =(): funzione negata a tutti.", "Valori scelti", 13);
+  perche(s, 8.75, y0 + h + 0.15, 3.95, h, "Nessuno dei tre header era presente. Strict-Transport-Security, nella risposta, è HSTS del capitolo 7.", "Prima", 13);
 }
 
 // ---------------- Capitolo 6 ----------------
 pres.addSection({ title: CAPSEC["6"] });
 riepilogoCap("6", "Capitolo 6 – Log, monitoraggio e manutenzione",
-  "Nel container Apache scrive i log su stdout e stderr; li raccoglie Docker. Servono log completi, conservati e ruotati.",
+  "I log servono ad accorgersi di un attacco e a ricostruirlo dopo: il CIS chiede log degli errori e degli accessi dettagliati, conservati e ruotati. Nel container Apache li scrive su stdout e stderr e li raccoglie Docker. Il capitolo tratta anche aggiornamenti e ModSecurity.",
   "Capitolo 6. Tre raccomandazioni hanno richiesto una modifica: livello del log degli errori, formato del log degli accessi e rotazione. Tre non sono state applicate: syslog richiede un server di log centrale che nel laboratorio non c'è; aggiornamenti e ModSecurity riguardano la versione volutamente vulnerabile e sono trattati nella parte sulle vulnerabilità.",
   [
     ["6.2", "Errori inviati a syslog", "na", "nessun server syslog nel laboratorio"],
@@ -916,65 +1027,99 @@ riepilogoCap("6", "Capitolo 6 – Log, monitoraggio e manutenzione",
     ["6.4", "Conservazione e rotazione", "mod", "log di Docker illimitati → 10 MB × 5"],
   ]);
 {
-  const s = capSlide("6", "Log di Apache: livello e formato (6.1, 6.3)",
-    "LogLevel notice core:info è il valore raccomandato dal CIS: livello notice per tutti i moduli e info per il nucleo di Apache, che così registra anche le richieste di file inesistenti, il segnale tipico di uno scanner. CustomLog /proc/self/fd/1 combined scrive il log degli accessi sullo standard output del container, dove lo raccoglie Docker, nel formato combined, che aggiunge al formato common la pagina di provenienza e il programma del client. Nel virtual host HTTPS c'era TransferLog con il formato predefinito: è diventato lo stesso CustomLog. Con Docker Desktop l'indirizzo registrato è quello del gateway della rete Docker, non quello reale del client.");
-  confronto(s, 0.6, 1.9, 7.4, [
-    ["LogLevel (6.1)", "warn", "notice core:info"],
-    ["Formato accessi (6.3)", "common", "combined"],
-    ["Virtual host HTTPS (6.3)", "TransferLog", "CustomLog combined"],
-  ], { rh: 0.72, gap: 0.18, fs: 15, mono: true });
-  perche(s, 0.6, 4.65, 7.4, 2.0, "Con core:info si vedono le richieste di file inesistenti, tipiche degli scanner. Referer e User-Agent servono per ricostruire un incidente.");
-  const K = C.accent6, V = C.accent3;
-  term(s, 8.3, 1.5, 4.4, 5.15, [
-    [{ text: "# httpd.conf", color: K }],
-    [{ text: "LogLevel notice core:info", color: V }],
-    [{ text: "CustomLog /proc/self/fd/1 combined", color: V }],
-    [{ text: "# httpd-ssl.conf, VirtualHost HTTPS", color: K }],
-    [{ text: "CustomLog /proc/self/fd/1 combined", color: V }],
+  const [s, y0] = slideCIS("6", "Log degli errori (6.1)", [
+    ["6.1", "Il log degli errori registra i problemi del server ma anche i segnali di un attacco. La direttiva ErrorLog stabilisce dove scriverlo e LogLevel quanti dettagli registrare: il CIS chiede il livello notice per tutti i moduli e info per il nucleo di Apache (core), il livello a cui compaiono anche le richieste di file inesistenti, tipiche degli scanner."],
+  ], "LogLevel notice core:info è il valore raccomandato dal CIS: livello notice per tutti i moduli e info per il nucleo di Apache, che così registra anche le richieste di file inesistenti, il segnale tipico di uno scanner. Con il livello di fabbrica, warn, queste richieste non venivano registrate. ErrorLog /proc/self/fd/2 scrive gli errori sullo standard error del container, dove li raccoglie Docker: lo avevamo impostato già all'installazione, nel file principale e nel virtual host HTTPS. docker logs mostra una richiesta di un file inesistente registrata con core:info.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf (in rosso la riga di fabbrica, in verde quella nuova)"],
+    ["c", "riga 324 (di fabbrica 317): errori sullo standard error del container,"],
+    ["c", "dove li raccoglie Docker (impostato già all'installazione)"],
+    ["-", "ErrorLog \"logs/error_log\""],
+    ["+", "ErrorLog /proc/self/fd/2"],
+    ["c", "riga 331 (di fabbrica 324): notice per i moduli, info per il core"],
+    ["-", "LogLevel warn"],
+    ["+", "LogLevel notice core:info"],
     "",
-    [{ text: "# errori: richiesta di un file inesistente", color: K }],
+    ["c", "httpd-ssl.conf, VirtualHost HTTPS"],
+    ["c", "riga 132 (di fabbrica 127)"],
+    ["-", "ErrorLog \"/usr/local/apache2/logs/error_log\""],
+    ["+", "ErrorLog /proc/self/fd/2"],
+  ], 12);
+  const K = C.accent6;
+  const ht = 8 * RIGA(10.5) + 0.45;
+  term(s, 8.75, y0, 3.95, ht, [
+    [{ text: "$ ", color: C.accent2 }, { text: "docker logs apache-hw3" }],
+    [{ text: "# richiesta di un file inesistente", color: K }],
     [{ text: "[Fri Nov 27 20:39:21.159351 2026]", color: C.accent2 }],
     [{ text: "[core:info] [pid 13:tid 126819953862400]", color: C.accent2 }],
     "[client 172.17.0.1:47740] AH00128:",
     "File does not exist:",
     "/usr/local/apache2/htdocs/nonesiste.html",
+  ], { size: 10.5 });
+  perche(s, 8.75, y0 + ht + 0.15, 3.95, YB - y0 - ht - 0.15, "Con il livello di fabbrica, warn, la richiesta di un file inesistente non veniva registrata.", "Prima", 13);
+}
+{
+  const [s, y0] = slideCIS("6", "Log degli accessi (6.3)", [
+    ["6.3", "Il log degli accessi registra ogni richiesta ricevuta dal server. Il CIS chiede di configurarlo con LogFormat e CustomLog in un formato che dica chi ha fatto la richiesta, quando, cosa ha chiesto, con quale esito e quanto era grande la risposta, insieme a Referer, la pagina di provenienza, e User-Agent, il programma usato dal client."],
+  ], "CustomLog /proc/self/fd/1 combined scrive il log degli accessi sullo standard output del container, dove lo raccoglie Docker, nel formato combined, che aggiunge al formato common la pagina di provenienza e il programma del client. Il percorso su standard output era già impostato all'installazione; la modifica del CIS è il formato, da common a combined. Nel virtual host HTTPS c'era TransferLog, che usa il formato common: è diventato lo stesso CustomLog. Anche il log SSL del virtual host, alla riga 292, scrive su standard output. Con Docker Desktop l'indirizzo registrato è quello del gateway della rete Docker, non quello reale del client.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, riga 353 (di fabbrica 346), sito HTTP"],
+    ["-", "    CustomLog \"logs/access_log\" common"],
+    ["+", "    CustomLog /proc/self/fd/1 combined"],
+    ["c", "/proc/self/fd/1: standard output del container, raccolto da Docker"],
+    ["c", "combined = common + Referer e User-Agent"],
     "",
-    [{ text: "# accessi, formato combined", color: K }],
+    ["c", "httpd-ssl.conf, VirtualHost HTTPS"],
+    ["c", "riga 133 (di fabbrica 128): TransferLog usava il formato common"],
+    ["-", "TransferLog \"/usr/local/apache2/logs/access_log\""],
+    ["+", "CustomLog /proc/self/fd/1 combined"],
+    ["c", "riga 292 (di fabbrica 287): log SSL, anche lui su standard output"],
+    ["-", "CustomLog \"/usr/local/apache2/logs/ssl_request_log\" \\"],
+    ["+", "CustomLog /proc/self/fd/1 \\"],
+  ], 11.5);
+  const K = C.accent6, V = C.accent3;
+  const ht = 7 * RIGA(10.5) + 0.45;
+  term(s, 8.75, y0, 3.95, ht, [
+    [{ text: "# formato combined", color: K }],
     "172.18.0.1 - - [27/Nov/2026:21:16:46",
     "+0000] \"GET / HTTP/1.1\" 200 183",
     [{ text: "\"https://referer.example/\"", color: V }],
     [{ text: "\"Browser di prova\"", color: V }],
+    [{ text: "# in verde: Referer e User-Agent", color: K }],
   ], { size: 10.5 });
+  perche(s, 8.75, y0 + ht + 0.15, 3.95, YB - y0 - ht - 0.15, "Con Docker Desktop l'indirizzo registrato è quello del gateway della rete Docker, non quello reale del client.", "Nota", 13);
 }
 {
-  const s = capSlide("6", "Rotazione dei log (6.4)",
-    "Docker raccoglie i log del container con il driver json-file, che per default non ha limiti: il file cresce fino a riempire il disco, un possibile DoS. In compose.yaml abbiamo impostato la rotazione: max-size apre un nuovo file ogni 10 MB e max-file ne tiene al massimo 5, quindi 50 MB in tutto, cancellando il più vecchio. docker inspect legge la configurazione dei log del container e conferma i due limiti. Il CIS chiede anche di conservare i log per almeno 13 settimane: la rotazione di Docker è per dimensione e non per tempo, quindi in produzione la conservazione si garantirebbe sul server di log centrale della 6.2.");
-  confronto(s, 0.6, 1.9, 7.4, [
-    ["Dimensione di un file", "illimitata", "10 MB"],
-    ["File conservati", "illimitati", "5 (50 MB)"],
-  ], { rh: 0.75, gap: 0.2, fs: 17 });
-  perche(s, 0.6, 3.85, 7.4, 2.8, "Senza rotazione i log crescono fino a riempire il disco (possibile DoS). Il CIS chiede di conservarli almeno 13 settimane: la rotazione di Docker è per dimensione, in produzione la conservazione si farebbe sul server di log centrale.");
-  const K = C.accent6, V = C.accent3;
-  term(s, 8.3, 1.5, 4.4, 2.75, [
-    [{ text: "# compose.yaml, servizio apache", color: K }],
-    "logging:",
-    "  driver: json-file",
-    "  options:",
-    [{ text: "    max-size: \"10m\"", color: V }, { text: "  # file da 10 MB", color: K }],
-    [{ text: "    max-file: \"5\"", color: V }, { text: "    # al massimo 5", color: K }],
-  ], { size: 12 });
-  term(s, 8.3, 4.4, 4.4, 2.25, [
-    [{ text: "$ ", color: C.accent2 }, { text: "docker inspect apache-hw3 \\" }],
-    "    --format '{{.HostConfig.LogConfig.Type}}",
-    "    {{.HostConfig.LogConfig.Config}}'",
-    [{ text: "json-file map[max-file:5 max-size:10m]", color: V }],
-  ], { size: 10.5 });
+  const [s, y0] = slideCIS("6", "Rotazione dei log (6.4)", [
+    ["6.4", "I log crescono senza sosta: se riempiono il disco il server si blocca, se vengono cancellati troppo presto non servono a ricostruire un attacco. Il CIS chiede spazio su disco sufficiente e una rotazione, cioè file di dimensione limitata sostituiti a turno, che conservi i log per almeno 13 settimane (3 mesi), se non c'è un server di log centrale."],
+  ], "Docker raccoglie i log del container con il driver json-file, che per default non ha limiti: il file cresce fino a riempire il disco, un possibile DoS. In compose.yaml, alle righe 8-12, abbiamo impostato la rotazione: max-size apre un nuovo file ogni 10 MB e max-file ne tiene al massimo 5, quindi 50 MB in tutto, cancellando il più vecchio. docker inspect legge la configurazione dei log del container e conferma i due limiti. Il CIS chiede anche di conservare i log per almeno 13 settimane: la rotazione di Docker è per dimensione e non per tempo, quindi in produzione la conservazione si garantirebbe sul server di log centrale della 6.2.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "compose.yaml, servizio apache: righe 8-12 aggiunte (in verde)"],
+    ["+", "    logging:"],
+    ["+", "      driver: json-file"],
+    ["+", "      options:"],
+    ["+", "        max-size: \"10m\""],
+    ["+", "        max-file: \"5\""],
+    ["c", "json-file: il driver predefinito di Docker, che salva i log in file JSON"],
+    ["c", "max-size: nuovo file ogni 10 MB; max-file: al massimo 5 file (50 MB),"],
+    ["c", "poi Docker cancella il più vecchio"],
+    "",
+    ["c", "verifica: configurazione dei log del container"],
+    ["$", "docker inspect apache-hw3 \\"],
+    ["o", "    --format '{{.HostConfig.LogConfig.Type}} {{.HostConfig.LogConfig.Config}}'"],
+    ["o", "json-file map[max-file:5 max-size:10m]", { color: C.accent3, bold: true }],
+  ], 11.5);
+  statCard(s, 8.75, y0, 3.95, 1.3, "∞ → 50 MB", "spazio massimo dei log del container", 30);
+  perche(s, 8.75, y0 + 1.45, 3.95, YB - y0 - 1.45, "La rotazione di Docker è per dimensione, non per tempo: in produzione la conservazione per 13 settimane si garantirebbe sul server di log centrale della 6.2.", "13 settimane", 13);
 }
 
 // ---------------- Capitolo 7 ----------------
 pres.addSection({ title: CAPSEC["7"] });
 riepilogoCap("7", "Capitolo 7 – Configurazione SSL/TLS",
-  "Il primo capitolo affrontato: protocolli, cifrari, HTTPS ovunque e protezione della chiave privata. Verifica con sslscan, indicato dal CIS.",
+  "HTTPS protegge il traffico solo se è configurato bene: il CIS chiede di usare solo versioni recenti di TLS e cifrari robusti, di servire tutto il sito in HTTPS e di proteggere la chiave privata del server. È il primo capitolo che abbiamo affrontato, verificato con sslscan.",
   "Capitolo 7. Tre raccomandazioni erano già soddisfatte: mod_ssl era attivo dal passo precedente, rinegoziazione insicura e compressione sono disattivate per default. La 7.2 è accettata per il laboratorio, perché il certificato è emesso dalla CA privata dell'HW1; in produzione servirebbe una CA pubblica. La 7.10, OCSP stapling, non si applica: la nostra PKI non ha un servizio OCSP e attivarla produce solo errori nei log. Sette raccomandazioni hanno richiesto una modifica.",
   [
     ["7.1", "mod_ssl installato", "ok", "attivato per HTTPS"],
@@ -991,93 +1136,124 @@ riepilogoCap("7", "Capitolo 7 – Configurazione SSL/TLS",
     ["7.12", "Solo cifrari con forward secrecy", "mod", "17 cifrari con scambio RSA"],
   ]);
 {
-  const s = capSlide("7", "Protocolli e cifrari (7.4, 7.5, 7.8, 7.12)",
-    "Abbiamo verificato con sslscan, lo strumento indicato dal CIS nell'Audit delle raccomandazioni sui cifrari, versione 2.2.4. Il container di sslscan viene eseguito nella rete del container di Apache, con --network container:apache-hw3, così localhost:443 è direttamente il server; --ipv4 usa solo IPv4, --show-certificate stampa anche il certificato e il risultato viene salvato in un file in scansioni. TLS 1.0 e 1.1 erano accettati e ora sono rifiutati: SSLProtocol disattiva tutti i protocolli e riattiva solo TLS 1.2 e 1.3. La stringa dei cifrari è quella del CIS: ECDHE e DHE, cioè solo scambio di chiavi effimero, e poi l'esclusione con il punto esclamativo dei cifrari nulli, senza autenticazione, RC4, 3DES e IDEA. SSLHonorCipherOrder on fa scegliere il cifrario al server. I cifrari TLS 1.2 passano da 46 a 29 e quelli senza forward secrecy da 17 a zero. Oltre il CIS: OWASP ammetterebbe solo cifrari AEAD, è un possibile miglioramento.");
-  confronto(s, 0.6, 1.9, 7.6, [
-    ["TLS 1.0 e 1.1 (7.4)", "accettati", "rifiutati"],
-    ["Cifrari TLS 1.2", "46", "29"],
-    ["Senza forward secrecy (7.12)", "17", "0"],
-    ["NULL, aNULL, IDEA (7.5, 7.8)", "non esclusi", "esclusi"],
-  ], { lw: 2.9, rh: 0.72, gap: 0.17, fs: 17 });
-  perche(s, 0.6, 5.45, 7.6, 1.2, "Senza forward secrecy chi ottiene la chiave decifra anche il traffico registrato in passato.", "Perché", 13);
-  const K = C.accent6, V = C.accent3;
-  term(s, 8.5, 1.5, 4.2, 2.85, [
-    [{ text: "# httpd-ssl.conf", color: K }],
-    [{ text: "# solo TLS 1.2 e 1.3 (7.4)", color: K }],
-    [{ text: "SSLProtocol -all +TLSv1.2 +TLSv1.3", color: V }],
-    [{ text: "# solo scambio effimero, esclusi", color: K }],
-    [{ text: "# i cifrari deboli (7.5, 7.8, 7.12)", color: K }],
-    [{ text: "SSLCipherSuite ECDHE:DHE:!NULL:\\", color: V }],
-    [{ text: "  !SSLv2:!RC4:!aNULL:!3DES:!IDEA", color: V }],
-    [{ text: "# il cifrario lo sceglie il server", color: K }],
-    "SSLHonorCipherOrder on",
-  ], { size: 10.5 });
-  term(s, 8.5, 4.5, 4.2, 2.15, [
-    [{ text: "# sslscan: indicato dal CIS", color: K }],
-    [{ text: "$ ", color: C.accent2 }, { text: "docker run --rm \\" }],
-    "    --network container:apache-hw3 \\",
-    "    sslscan:2.2.4 --no-colour --ipv4 \\",
-    "    --show-certificate localhost:443 \\",
-    "    > scansioni/sslscan_dopo.txt",
-  ], { size: 10.5 });
+  const [s, y0] = slideCIS("7", "Solo TLS 1.2 e 1.3 (7.4)", [
+    ["7.4", "TLS è il protocollo che cifra HTTPS. Le versioni 1.0 e 1.1 si basano su MD5 e SHA-1 e su costruzioni ormai deboli, come mostra l'attacco BEAST contro TLS 1.0, e nel 2021 sono state dichiarate obsolete (RFC 8996). Il CIS chiede quindi di permettere con SSLProtocol solo TLS 1.2 e TLS 1.3."],
+  ], "La riga di fabbrica, SSLProtocol all -SSLv3, ammetteva tutti i protocolli tranne SSLv3, quindi anche TLS 1.0 e 1.1. Ora -all li disattiva tutti e +TLSv1.2 +TLSv1.3 riattiva solo le due versioni ammesse. Abbiamo verificato con sslscan, lo strumento indicato dal CIS nell'Audit, versione 2.2.4. Il container di sslscan viene eseguito nella rete del container di Apache, con --network container:apache-hw3, così localhost:443 è direttamente il server; --ipv4 usa solo IPv4, --show-certificate stampa anche il certificato e il risultato viene salvato in un file nella cartella scansioni. Nel file, TLS 1.0 e 1.1 risultano disabled.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd-ssl.conf, riga 79 (in rosso la riga di fabbrica, in verde quella nuova)"],
+    ["-", "SSLProtocol all -SSLv3"],
+    ["+", "SSLProtocol -all +TLSv1.2 +TLSv1.3"],
+    ["c", "di fabbrica: tutti i protocolli tranne SSLv3, quindi anche TLS 1.0 e 1.1"],
+    ["c", "ora: si disattivano tutti (-all) e si riattivano solo TLS 1.2 e 1.3"],
+    "",
+    ["c", "verifica con sslscan, lo strumento indicato dal CIS"],
+    ["$", "docker run --rm --network container:apache-hw3 \\"],
+    ["o", "    sslscan:2.2.4 --no-colour --ipv4 --show-certificate \\"],
+    ["o", "    localhost:443 > scansioni/sslscan_dopo.txt"],
+    ["c", "dal file scansioni/sslscan_dopo.txt:"],
+    ["o", "  SSL/TLS Protocols:"],
+    ["o", "SSLv2     disabled"],
+    ["o", "SSLv3     disabled"],
+    ["o", "TLSv1.0   disabled", { color: C.accent3, bold: true }],
+    ["o", "TLSv1.1   disabled", { color: C.accent3, bold: true }],
+    ["o", "TLSv1.2   enabled"],
+    ["o", "TLSv1.3   enabled"],
+  ], 10.5);
+  const h = (H - 0.15) / 2;
+  perche(s, 8.75, y0, 3.95, h, "La riga di fabbrica ammetteva tutti i protocolli tranne SSLv3: anche TLS 1.0 e 1.1.", "Prima", 13);
+  perche(s, 8.75, y0 + h + 0.15, 3.95, h, "--network container:apache-hw3: sslscan gira nella rete del container di Apache, quindi localhost:443 è direttamente il server.", "La scansione", 13);
 }
 {
-  const s = capSlide("7", "HTTPS ovunque: redirect e HSTS (7.9, 7.11)",
-    "Il sito era raggiungibile anche in HTTP, in chiaro. Ora la porta 80 risponde con un redirect permanente verso HTTPS. Il redirect sta in un virtual host dedicato alla porta 80: nella configurazione generale lo erediterebbe anche il sito HTTPS, che reindirizzerebbe verso se stesso all'infinito. Con il solo redirect, però, la prima richiesta parte ancora in chiaro e può essere intercettata: HSTS dice al browser di usare solo HTTPS con il sito per max-age secondi. Il valore 600 è quello del CIS, volutamente breve, perché HSTS vale per tutto l'host localhost, su ogni porta.");
-  confronto(s, 0.6, 1.9, 7.4, [
-    ["http://localhost:8080/ (7.9)", "200, in chiaro", "301 → HTTPS"],
-    ["Header HSTS (7.11)", "assente", "max-age=600"],
-  ], { lw: 2.8, rh: 0.8, gap: 0.22, fs: 16 });
-  perche(s, 0.6, 4.0, 7.4, 2.65, "In HTTP chi sta in mezzo può leggere o alterare le pagine. Con il solo redirect la prima richiesta parte ancora in chiaro (SSL stripping): HSTS fa usare al browser solo HTTPS.");
-  term(s, 8.4, 1.5, 4.3, 2.8, [
-    [{ text: "# httpd.conf (7.9)", color: C.accent6 }],
-    [{ text: "<VirtualHost *:80>", color: C.accent3 }],
-    "  ServerName localhost",
-    [{ text: "  Redirect permanent / \\", color: C.accent3 }],
-    "    https://localhost:8443/",
-    [{ text: "</VirtualHost>", color: C.accent3 }],
-  ], { size: 12 });
-  term(s, 8.4, 4.5, 4.3, 2.15, [
-    [{ text: "# httpd-ssl.conf (7.11)", color: C.accent6 }],
-    "Header always set \\",
-    [{ text: "  Strict-Transport-Security \\", color: C.accent3 }],
-    [{ text: "  \"max-age=600\"", color: C.accent3 }],
-  ], { size: 12 });
+  const [s, y0] = slideCIS("7", "Cifrari robusti e forward secrecy (7.5, 7.8, 7.12)", [
+    ["7.5", "Un cifrario (cipher suite) è la combinazione di algoritmi usata da una connessione TLS. Il CIS chiede di escludere con SSLCipherSuite quelli deboli, cioè senza cifratura (NULL), senza autenticazione del server (aNULL), RC4 e quelli del vecchio SSLv2, e di far scegliere il cifrario al server, non al client, con SSLHonorCipherOrder on."],
+    ["7.8", "Vanno esclusi anche i cifrari di forza media, 3DES e IDEA, con !3DES e !IDEA: cifrano blocchi di soli 64 bit e per questo sono esposti all'attacco SWEET32."],
+    ["7.12", "Il CIS chiede infine di permettere solo cifrari con scambio di chiavi effimero, ECDHE o DHE: ogni connessione usa una chiave nuova, quindi chi un giorno rubasse la chiave privata del server non potrebbe decifrare il traffico registrato in passato. È la forward secrecy."],
+  ], "La stringa dei cifrari è quella del CIS: ECDHE e DHE, cioè solo scambio di chiavi effimero, e poi l'esclusione con il punto esclamativo dei cifrari nulli, senza autenticazione, RC4, 3DES e IDEA. SSLHonorCipherOrder on era già presente nel file di fabbrica, alla riga 72: fa scegliere il cifrario al server. Con sslscan i cifrari TLS 1.2 accettati passano da 46 a 29 e quelli senza forward secrecy da 17 a zero. Oltre il CIS: OWASP ammetterebbe solo cifrari AEAD, è un possibile miglioramento.");
+  const H = YB - y0;
+  const hd = 8 * RIGA(11) + 0.3;
+  diffTerm(s, 0.6, y0, 7.8, hd, [
+    ["c", "httpd-ssl.conf, riga 52 (in rosso la riga di fabbrica, in verde quella nuova)"],
+    ["-", "SSLCipherSuite HIGH:MEDIUM:!MD5:!RC4:!3DES"],
+    ["+", "SSLCipherSuite ECDHE:DHE:!NULL:!SSLv2:!RC4:!aNULL:!3DES:!IDEA"],
+    ["c", "ECDHE:DHE: solo scambio di chiavi effimero (7.12)"],
+    ["c", "!: esclude NULL, SSLv2, RC4, aNULL (7.5), 3DES e IDEA (7.8)"],
+    "",
+    ["c", "riga 72, invariata: già presente di fabbrica (7.5)"],
+    ["=", "SSLHonorCipherOrder on"],
+  ], 11);
+  perche(s, 0.6, y0 + hd + 0.15, 7.8, H - hd - 0.15, "OWASP ammetterebbe solo cifrari AEAD, che cifrano e autenticano i dati insieme: è un possibile miglioramento.", "Oltre il CIS", 13);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["cifrari TLS 1.2", "46", "29"], ["senza forward secrecy", "17", "0"]], { h1: "sslscan", c1: 2.15, mono: false, fs: 12, rh: 0.45 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "Senza forward secrecy chi ottiene la chiave privata decifra anche il traffico registrato in passato.", "Perché", 13);
 }
 {
-  const s = capSlide("7", "Chiave privata: dal bind mount al volume (7.3)",
-    "Il CIS 7.3 chiede che la chiave privata appartenga a root con permessi 0400, cioè leggibile solo da root. Il processo padre di Apache gira come root e legge la chiave una volta all'avvio; i processi figli, che rispondono alle richieste, girano come utente non privilegiato. Con il bind mount da Windows i permessi Unix non esistono e il file appariva come 0777: lo abbiamo dimostrato facendo leggere la chiave all'utente dei processi figli. chmod non è possibile su una cartella montata in sola lettura. La soluzione è un volume Docker, che vive nel file system Linux di Docker. docker volume create crea il volume; poi un container usa e getta monta il volume e la cartella secrets e copia la chiave con install, impostando proprietario root, gruppo root e permessi 0400. MSYS_NO_PATHCONV=1 impedisce a Git Bash di convertire i percorsi Linux in percorsi Windows, e pwd -W dà il percorso Windows della cartella corrente. compose.yaml monta il volume in sola lettura in /usr/local/apache2/private, e SSLCertificateKeyFile punta al nuovo percorso.");
+  const [s, y0] = slideCIS("7", "HTTPS ovunque: redirect e HSTS (7.9, 7.11)", [
+    ["7.9", "Il CIS chiede di servire tutto il contenuto del sito in HTTPS, non solo le pagine di login, perché in HTTP chi si trova sulla rete può leggere e modificare pagine e cookie. Consiglia anche un redirect da HTTP a HTTPS, così chi scrive l'indirizzo senza https arriva comunque al sito cifrato."],
+    ["7.11", "Con il solo redirect la prima richiesta parte ancora in chiaro, e un attaccante può intercettarla e tenere l'utente in HTTP (SSL stripping). Per questo il CIS chiede di inviare l'header Strict-Transport-Security (HSTS), che dice al browser di usare con quel sito solo HTTPS per max-age secondi."],
+  ], "Il sito era raggiungibile anche in HTTP, in chiaro. Ora la porta 80 risponde con un redirect permanente, 301, verso HTTPS. Il redirect sta in un virtual host dedicato alla porta 80, aggiunto in fondo a httpd.conf: nella configurazione generale lo erediterebbe anche il sito HTTPS, che reindirizzerebbe verso se stesso all'infinito. HSTS è nel file httpd-ssl.conf, alle righe 82-83. Il valore 600 è quello del CIS, volutamente breve, perché HSTS vale per tutto l'host localhost, su ogni porta.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 627-633, aggiunte in fondo al file (7.9)"],
+    ["+", "# CIS 7.9: tutto il contenuto via HTTPS"],
+    ["+", "<VirtualHost *:80>"],
+    ["+", "    ServerName localhost"],
+    ["+", "    Redirect permanent / https://localhost:8443/"],
+    ["+", "    RewriteEngine On"],
+    ["+", "    RewriteOptions Inherit"],
+    ["+", "</VirtualHost>"],
+    ["c", "Redirect permanent: risposta 301 verso la stessa pagina in HTTPS"],
+    "",
+    ["c", "httpd-ssl.conf, righe 82-83, aggiunte (7.11)"],
+    ["+", "#   CIS 7.11: HTTP Strict Transport Security"],
+    ["+", "Header always set Strict-Transport-Security \"max-age=600\""],
+    ["c", "max-age=600: per 10 minuti il browser usa solo HTTPS con localhost"],
+  ], 11.5);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["HTTP, porta 8080", "200", "301"], ["header HSTS", "assente", "600 s"]], { h1: "Prova", c1: 1.95, mono: false, fs: 12, fs2: 12 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "Nella configurazione generale il redirect lo erediterebbe anche il sito HTTPS, che reindirizzerebbe verso sé stesso all'infinito.", "Perché un VirtualHost", 13);
+}
+{
+  const [s, y0] = slideCIS("7", "Chiave privata: dal bind mount al volume (7.3)", [
+    ["7.3", "Con la chiave privata si può impersonare il server e, senza forward secrecy, decifrarne il traffico. Il CIS chiede di tenerla in un file separato dal certificato, con proprietario e gruppo root e permessi 0400: così la legge solo root, cioè il processo padre di Apache all'avvio, e non i processi figli che rispondono alle richieste."],
+  ], "Il processo padre di Apache gira come root e legge la chiave una volta all'avvio; i processi figli, che rispondono alle richieste, girano come utente non privilegiato. Con il bind mount da Windows i permessi Unix non esistono e il file appariva come 0777: lo abbiamo dimostrato facendo leggere la chiave all'utente dei processi figli. chmod non è possibile su una cartella montata in sola lettura. La soluzione è un volume Docker, che vive nel file system Linux di Docker. docker volume create crea il volume; poi un container usa e getta monta il volume e la cartella secrets e copia la chiave con install, impostando proprietario root, gruppo root e permessi 0400. MSYS_NO_PATHCONV=1 impedisce a Git Bash di convertire i percorsi Linux in percorsi Windows, e pwd -W dà il percorso Windows della cartella corrente. compose.yaml monta il volume in sola lettura in /usr/local/apache2/private e lo dichiara come volume esterno, creato fuori da compose; SSLCertificateKeyFile punta al nuovo percorso.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "compose.yaml, servizio apache (in verde le righe aggiunte)"],
+    ["c", "riga 19: il volume con la chiave, montato in sola lettura (:ro)"],
+    ["+", "- apache-hw3-key:/usr/local/apache2/private:ro  # CIS 7.3: chiave 0400 root:root"],
+    ["c", "righe 22-24: il volume è creato fuori da compose (external: true)"],
+    ["+", "volumes:                 # CIS 7.3"],
+    ["+", "  apache-hw3-key:"],
+    ["+", "    external: true"],
+    "",
+    ["c", "httpd-ssl.conf, riga 159: in rosso il percorso impostato all'installazione"],
+    ["-", "SSLCertificateKeyFile \"/usr/local/apache2/conf/certs/server.key\""],
+    ["+", "SSLCertificateKeyFile \"/usr/local/apache2/private/server.key\""],
+    "",
+    ["c", "una volta sola: volume Docker e copia della chiave con root:root e 0400"],
+    ["$", "docker volume create apache-hw3-key"],
+    ["$", "MSYS_NO_PATHCONV=1 docker run --rm -v apache-hw3-key:/key \\"],
+    ["o", "    -v \"$(pwd -W)/secrets:/src:ro\" httpd:2.4.49 \\"],
+    ["o", "    install -o root -g root -m 0400 /src/server.key /key/server.key"],
+  ], 10.5);
   const cols = [
-    ["Prima: bind mount da Windows", C.accent4, ["conf/certs/server.key", "-rwxrwxrwx  root root", "il processo figlio PUÒ leggere la chiave"]],
-    ["Dopo: volume Docker", C.accent3, ["/usr/local/apache2/private/server.key", "-r--------  root root", "il processo figlio NON può leggerla"]],
+    ["Prima: bind mount da Windows", C.accent4, "conf/certs/server.key", "-rwxrwxrwx  root root", "il processo figlio PUÒ leggerla"],
+    ["Dopo: volume Docker", C.accent3, "/usr/local/apache2/private/server.key", "-r--------  root root", "il processo figlio NON può leggerla"],
   ];
-  cols.forEach(([h, col, lines], i) => {
-    const x = 0.6 + i * 6.25;
-    card(s, x, 1.5, 5.85, 2.75, { shadow: true, fill: C.background1, line: HEX.accent6 });
-    chip(s, x + 0.3, 1.7, 3.6, h, col, C.background1, 14);
-    txt(s, lines[0], { x: x + 0.3, y: 2.3, w: 5.3, h: 0.45, fontSize: 15, fontFace: MONO, color: C.text2 });
-    txt(s, lines[1], { x: x + 0.3, y: 2.85, w: 5.3, h: 0.6, fontSize: 24, bold: true, fontFace: MONO, color: col });
-    txt(s, lines[2], { x: x + 0.3, y: 3.6, w: 5.3, h: 0.5, fontSize: 16, color: C.text1 });
+  const hc = (H - 0.15) / 2;
+  cols.forEach(([t, col, file, perm, nota], i) => {
+    const y = y0 + i * (hc + 0.15);
+    card(s, 8.75, y, 3.95, hc, { shadow: true, fill: C.background1, line: HEX.accent6 });
+    chip(s, 8.95, y + 0.15, 3.0, t, col, C.background1, 12);
+    txt(s, file, { x: 8.95, y: y + 0.6, w: 3.6, h: 0.3, fontSize: 10.5, fontFace: MONO, color: C.text2 });
+    txt(s, perm, { x: 8.95, y: y + 0.92, w: 3.6, h: 0.4, fontSize: 16, bold: true, fontFace: MONO, color: col });
+    txt(s, nota, { x: 8.95, y: y + 1.35, w: 3.6, h: Math.max(0.3, hc - 1.42), fontSize: 13 });
   });
-  arrow(s, 6.47, 2.87, 6.83, 2.87, C.accent2);
-  const K = C.accent6, V = C.accent3;
-  term(s, 0.6, 4.45, 12.1, 2.2, [
-    [{ text: "# una volta sola: volume Docker e copia della chiave con proprietario root:root e permessi 0400", color: K }],
-    [{ text: "$ ", color: C.accent2 }, { text: "docker volume create apache-hw3-key" }],
-    [{ text: "$ ", color: C.accent2 }, { text: "MSYS_NO_PATHCONV=1 docker run --rm -v apache-hw3-key:/key -v \"$(pwd -W)/secrets:/src:ro\" \\" }],
-    "    httpd:2.4.49 install -o root -g root -m 0400 /src/server.key /key/server.key",
-    [{ text: "# compose.yaml, servizio apache: il volume è montato in sola lettura (:ro)", color: K }],
-    "volumes:",
-    [{ text: "  - apache-hw3-key:/usr/local/apache2/private:ro", color: V }],
-    [{ text: "# httpd-ssl.conf: nuovo percorso della chiave", color: K }],
-    [{ text: "SSLCertificateKeyFile \"/usr/local/apache2/private/server.key\"", color: V }],
-  ], { size: 10.5 });
 }
 
 // ---------------- Capitolo 8 ----------------
 pres.addSection({ title: CAPSEC["8"] });
 riepilogoCap("8", "Capitolo 8 – Fuga di informazioni",
-  "Le risposte del server non devono rivelare versione, moduli o dettagli del file system: aiuterebbero a cercare vulnerabilità note.",
+  "Le risposte del server non devono rivelare versione, moduli installati o dettagli del file system: chi conosce la versione esatta sa subito quali vulnerabilità note provare. Il CIS chiede di nascondere queste informazioni negli header e nelle pagine generate da Apache.",
   "Capitolo 8. Solo la 8.1 ha richiesto una modifica: l'header Server rivelava la versione esatta di Apache e di OpenSSL. La firma nelle pagine generate da Apache e l'inode nell'ETag erano già esclusi dai valori predefiniti; abbiamo comunque scritto le direttive in httpd.conf, così la scelta è esplicita. Le icone predefinite non sono raggiungibili, perché il file che definisce l'alias /icons/ non è incluso.",
   [
     ["8.2", "ServerSignature disattivata", "ok", "predefinito Off, reso esplicito"],
@@ -1086,26 +1262,41 @@ riepilogoCap("8", "Capitolo 8 – Fuga di informazioni",
     ["8.1", "ServerTokens Prod", "mod", "l'header Server rivelava la versione"],
   ]);
 {
-  const s = capSlide("8", "Versione del server nascosta (8.1)",
-    "Con la configurazione predefinita l'header Server, presente in ogni risposta, riportava la versione esatta di Apache e di OpenSSL: un attaccante sa subito quali vulnerabilità note cercare. Con ServerTokens Prod riporta solo Apache. Nascondere la versione non corregge le vulnerabilità, ma rende più difficile individuarle. Le direttive di 8.2 e 8.4 sono state scritte per rendere esplicito il valore predefinito, già conforme.");
-  confronto(s, 0.6, 1.9, 12.1, [
-    ["Header Server", "Apache/2.4.49 (Unix) OpenSSL/1.1.1d", "Apache"],
-  ], { lw: 2.3, rh: 0.95, fs: 18, mono: true });
-  perche(s, 0.6, 3.3, 6.6, 3.35, "Con la versione esatta un attaccante sa subito quali vulnerabilità note cercare (fingerprinting). Nasconderla non corregge le vulnerabilità, ma le rende più difficili da individuare.");
-  term(s, 7.6, 3.3, 5.1, 3.35, [
-    [{ text: "# httpd.conf", color: C.accent6 }],
-    [{ text: "ServerTokens Prod", color: C.accent3 }, { text: "        8.1", color: C.accent2 }],
+  const [s, y0] = slideCIS("8", "Versione del server nascosta (8.1)", [
+    ["8.1", "Ogni risposta di Apache contiene l'header Server, che di fabbrica riporta il prodotto, la versione, il sistema operativo e moduli come OpenSSL con la loro versione. Il CIS chiede ServerTokens Prod (o ProductOnly), così l'header dice solo \"Apache\" e chi cerca server con una versione vulnerabile non la trova scritta."],
+  ], "Con la configurazione predefinita l'header Server, presente in ogni risposta, riportava la versione esatta di Apache e di OpenSSL: un attaccante sa subito quali vulnerabilità note cercare. Con ServerTokens Prod, aggiunto in fondo a httpd.conf, riporta solo Apache. Nascondere la versione non corregge le vulnerabilità, ma rende più difficile individuarle. Le direttive di 8.2 e 8.4 sono state scritte per rendere esplicito il valore predefinito, già conforme: ServerSignature Off toglie la firma del server dalle pagine generate da Apache, FileETag MTime Size esclude l'inode dall'ETag.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 609-616, aggiunte in fondo al file (in verde)"],
+    ["+", "# CIS 8.1: l'header Server riporta solo il nome del prodotto"],
+    ["+", "ServerTokens Prod"],
+    ["+", ""],
+    ["+", "# CIS 8.2: nessuna firma del server nelle pagine generate da Apache"],
+    ["+", "ServerSignature Off"],
+    ["+", ""],
+    ["+", "# CIS 8.4: ETag senza inode, dichiarato esplicitamente"],
+    ["+", "FileETag MTime Size"],
     "",
-    [{ text: "# già predefiniti, resi espliciti", color: C.accent6 }],
-    [{ text: "ServerSignature Off", color: C.accent6 }, { text: "      8.2", color: C.accent2 }],
-    [{ text: "FileETag MTime Size", color: C.accent6 }, { text: "      8.4", color: C.accent2 }],
-  ], { size: 14 });
+    ["c", "senza ServerTokens valeva il predefinito, Full: versione e moduli"],
+    ["c", "8.2 e 8.4 erano già conformi (predefiniti Off e MTime Size):"],
+    ["c", "scritti per rendere esplicita la scelta"],
+  ], 12);
+  const hc = 1.35;
+  [["Prima", C.accent4, "Apache/2.4.49 (Unix) OpenSSL/1.1.1d", 12], ["Dopo", C.accent3, "Apache", 20]].forEach(([t, col, v, fs], i) => {
+    const y = y0 + i * (hc + 0.15);
+    card(s, 8.75, y, 3.95, hc, { fill: C.background2 });
+    s.addShape(pres.shapes.RECTANGLE, { x: 8.75, y, w: 0.09, h: hc, fill: { color: col }, line: { color: col }, objectName: id("barra") });
+    txt(s, t + ": header Server", { x: 9.05, y: y + 0.12, w: 3.5, h: 0.35, fontSize: 14, bold: true, color: C.text2 });
+    txt(s, v, { x: 9.05, y: y + 0.55, w: 3.55, h: 0.6, fontSize: fs, bold: true, fontFace: MONO, color: col, valign: "middle" });
+  });
+  const y1 = y0 + 2 * hc + 0.3;
+  perche(s, 8.75, y1, 3.95, YB - y1, "Nascondere la versione non corregge le vulnerabilità, ma le rende più difficili da individuare.", "Perché", 13);
 }
 
 // ---------------- Capitolo 9 ----------------
 pres.addSection({ title: CAPSEC["9"] });
 riepilogoCap("9", "Capitolo 9 – Mitigazione dei Denial of Service",
-  "Ogni connessione occupa un processo: tempi di attesa brevi chiudono presto le connessioni lente o inattive (Slowloris, Slow POST).",
+  "Un attacco Denial of Service cerca di rendere il sito irraggiungibile esaurendo le risorse del server. Ogni connessione aperta occupa una parte di Apache, quindi il CIS chiede tempi di attesa brevi, che chiudano presto le connessioni lente o inattive (Slowloris, Slow POST).",
   "Capitolo 9. Le direttive del capitolo sono solo in httpd-default.conf, che non è incluso: valgono quindi i valori predefiniti di Apache. Cinque erano già conformi: keep-alive attivo con limiti adeguati e mod_reqtimeout caricato, con i suoi valori predefiniti per header e corpo delle richieste. Solo il Timeout, 60 secondi per default, era oltre il massimo del CIS.",
   [
     ["9.2", "KeepAlive attivo", "ok", "predefinito On"],
@@ -1116,32 +1307,30 @@ riepilogoCap("9", "Capitolo 9 – Mitigazione dei Denial of Service",
     ["9.1", "Timeout ≤ 10", "mod", "predefinito 60 secondi"],
   ]);
 {
-  const s = capSlide("9", "Timeout ridotto (9.1)",
-    "Un attacco DoS molto diffuso apre molte connessioni e le tiene occupate inviando i dati lentissimamente, finché il server non ha più posti liberi per gli utenti veri. Timeout è il tempo massimo di attesa del server per molte operazioni: con 60 secondi una connessione bloccata resta occupata a lungo. L'abbiamo portato a 10, il valore del CIS. L'effetto di mod_reqtimeout, già conforme, si vede nei log degli accessi letti con docker logs: una connessione aperta senza inviare nessuna richiesta viene chiusa dal server con il codice 408 Request Timeout; il trattino al posto della richiesta indica che non è arrivato nulla.");
-  confronto(s, 0.6, 1.9, 7.4, [["Timeout", "60 s", "10 s"]], { lw: 2.4, rh: 0.95, fs: 24 });
-  perche(s, 0.6, 3.25, 7.4, 3.4, "Slowloris apre molte connessioni e invia gli header un carattere alla volta, finché il server non ha più posti liberi. Con tempi di attesa brevi le connessioni lente vengono chiuse presto.");
-  const K = C.accent6;
-  term(s, 8.3, 1.5, 4.4, 1.6, [
-    [{ text: "# httpd.conf, livello server", color: K }],
-    [{ text: "# attesa massima: da 60 a 10 secondi", color: K }],
-    [{ text: "Timeout 10", color: C.accent3 }],
-  ], { size: 12 });
-  term(s, 8.3, 3.3, 4.4, 3.35, [
-    [{ text: "# mod_reqtimeout al lavoro (9.5)", color: K }],
-    [{ text: "$ ", color: C.accent2 }, { text: "docker logs apache-hw3" }],
-    "172.18.0.1 - - [27/Nov/2026:18:07:44",
-    [{ text: "+0000] \"-\" " }, { text: "408", color: C.accent2, bold: true }, { text: " -" }],
+  const [s, y0] = slideCIS("9", "Timeout ridotto (9.1)", [
+    ["9.1", "Timeout è il tempo massimo per cui Apache aspetta il client durante una richiesta, per esempio tra un pacchetto e il successivo. Attacchi come Slowloris aprono molte connessioni e inviano i dati lentissimamente: ognuna occupa Apache fino al timeout e, finiti i posti liberi, gli utenti veri restano fuori. Per questo il CIS chiede un Timeout di 10 secondi o meno."],
+  ], "Un attacco DoS molto diffuso apre molte connessioni e le tiene occupate inviando i dati lentissimamente, finché il server non ha più posti liberi per gli utenti veri. Senza la direttiva valeva il predefinito di Apache, 60 secondi: una connessione bloccata restava occupata a lungo. L'abbiamo portato a 10, il valore del CIS, con una riga aggiunta in fondo a httpd.conf. L'effetto di mod_reqtimeout, già conforme, si vede nei log degli accessi letti con docker logs: una connessione aperta senza inviare nessuna richiesta viene chiusa dal server con il codice 408 Request Timeout; il trattino al posto della richiesta indica che non è arrivato nulla.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 618-619, aggiunte in fondo al file (in verde)"],
+    ["+", "# CIS 9.1: tempo massimo di attesa ridotto da 60 (predefinito) a 10 secondi"],
+    ["+", "Timeout 10"],
+    ["c", "senza questa riga valeva il predefinito di Apache: Timeout 60"],
     "",
-    [{ text: "# \"-\": connessione aperta senza", color: K }],
-    [{ text: "#      inviare nessuna richiesta", color: K }],
-    [{ text: "# 408 = Request Timeout", color: K }],
-  ], { size: 11 });
+    ["c", "mod_reqtimeout al lavoro (9.5, già conforme)"],
+    ["$", "docker logs apache-hw3"],
+    ["r", [{ text: "172.18.0.1 - - [27/Nov/2026:18:07:44 +0000] \"-\" " }, { text: "408", color: C.accent2, bold: true }, { text: " -" }]],
+    ["c", "\"-\": connessione aperta senza inviare nessuna richiesta"],
+    ["c", "408 = Request Timeout: il server l'ha chiusa"],
+  ], 12);
+  statCard(s, 8.75, y0, 3.95, 1.3, "60 → 10 s", "tempo massimo di attesa del client", 30);
+  perche(s, 8.75, y0 + 1.45, 3.95, YB - y0 - 1.45, "KeepAlive e mod_reqtimeout usavano già valori nei limiti del CIS: nessuna modifica per 9.2-9.6.", "Già conformi: 9.2-9.6", 13);
 }
 
 // ---------------- Capitolo 10 ----------------
 pres.addSection({ title: CAPSEC["10"] });
 riepilogoCap("10", "Capitolo 10 – Limiti sulle richieste",
-  "Richieste anomale (righe lunghissime, centinaia di header, corpi enormi) possono esaurire la memoria o sfruttare errori dei moduli.",
+  "Richieste anomale, con righe lunghissime, centinaia di header o corpi enormi, possono esaurire la memoria o sfruttare errori nei moduli che le elaborano. Il CIS chiede di fissare un limite alla dimensione di ogni parte della richiesta, oltre il quale Apache la rifiuta.",
   "Capitolo 10. Nessuna delle quattro direttive era scritta nella configurazione, e il CIS lo richiede. Per le prime tre il valore predefinito coincide già con quello del CIS: scriverle rende il limite esplicito e indipendente da come è stato compilato Apache. La 10.4 invece cambia davvero il comportamento: in Apache 2.4.49 il corpo delle richieste non aveva nessun limite.",
   [
     ["10.1", "LimitRequestLine ≤ 8190", "mod", "assente (predefinito 8190): reso esplicito"],
@@ -1150,25 +1339,32 @@ riepilogoCap("10", "Capitolo 10 – Limiti sulle richieste",
     ["10.4", "LimitRequestBody ≤ 102400", "mod", "assente: predefinito 0 = nessun limite"],
   ]);
 {
-  const s = capSlide("10", "Limiti sulle richieste (10.1-10.4)",
-    "Le quattro direttive sono a livello di server in httpd.conf. Se un limite viene superato, Apache scarta la richiesta prima che arrivi a chi la elaborerebbe, con i codici in tabella. La prova: head -c 200000 /dev/zero produce 200000 byte a zero, che curl invia con POST come corpo della richiesta, leggendolo dallo standard input con --data-binary @-. -o /dev/null scarta la pagina e -w stampa solo il codice di risposta. Un POST da 200 KB prima era accettato, ora riceve 413; uno da 50 KB passa ancora. Il limite di 100 KB vale anche per il caricamento di file: un sito con upload lo alzerebbe solo nella cartella che li riceve.");
-  const data = [[head("Direttiva"), head("Limite"), head("Se superato")]];
-  [["LimitRequestLine 8190", "prima riga ≤ 8190 byte", "414"], ["LimitRequestFields 100", "al massimo 100 header", "400"], ["LimitRequestFieldSize 8190", "ogni header ≤ 8190 byte", "400"], ["LimitRequestBody 102400", "corpo ≤ 100 KB", "413"]].forEach(([d, l, r], i) =>
-    data.push([cell(d, { fontFace: MONO, fontSize: 13, color: i === 3 ? C.accent1 : C.text2, bold: i === 3 }), cell(l, { fontSize: 14 }), cell(r, { bold: true, color: C.accent4, align: "center", fontSize: 15 })]));
-  s.addTable(data, tableOpts(0.6, 1.5, 7.6, [3.5, 2.8, 1.3], 0.6));
-  perche(s, 0.6, 4.75, 7.6, 1.9, "Senza limite sul corpo un client può inviare gigabyte di dati: si esaurisce la memoria o si sfrutta un errore di un modulo che non si aspetta dati così grandi.");
-  confronto(s, 8.6, 1.9, 4.1, [["POST 200 KB", "200", "413"], ["POST 50 KB", "200", "200"]], { lw: 1.6, rh: 0.6, gap: 0.15, fs: 17 });
-  const K = C.accent6;
-  term(s, 8.6, 3.45, 4.1, 3.2, [
-    [{ text: "# corpo di 200 KB inviato con POST", color: K }],
-    [{ text: "$ ", color: C.accent2 }, { text: "head -c 200000 /dev/zero | \\" }],
-    "  curl -s --cacert client/root_ca.crt \\",
-    "  --ssl-revoke-best-effort \\",
-    "  -X POST --data-binary @- \\",
-    "  -o /dev/null -w '%{http_code}\\n' \\",
-    "  https://localhost:8443/index.html",
-    [{ text: "413", color: C.accent3, bold: true }],
-  ], { size: 10.5 });
+  const [s, y0] = slideCIS("10", "Limiti sulle richieste (10.1-10.4)", [
+    ["10.1", "Richieste molto grandi possono servire a sfruttare errori di buffer overflow nel codice che le analizza o a consumare le risorse del server. Per questo il CIS chiede di limitare con LimitRequestLine la prima riga della richiesta, quella con metodo, indirizzo e versione di HTTP, a non più di 8190 byte."],
+    ["10.2", "Con LimitRequestFields va limitato anche il numero di header che una richiesta può contenere, al massimo 100."],
+    ["10.3", "Con LimitRequestFieldSize va limitata la dimensione di ciascun header, al massimo 8190 byte."],
+    ["10.4", "Con LimitRequestBody, infine, va limitato il corpo della richiesta, cioè i dati inviati con POST o PUT, al massimo 102400 byte (100 KB). Per nessuno dei quattro limiti è ammesso il valore 0, che significa nessun limite."],
+  ], "Le quattro direttive sono aggiunte in fondo a httpd.conf, a livello di server. Per le prime tre il valore predefinito coincide già con quello del CIS: scriverle rende il limite esplicito. La 10.4 invece cambia davvero il comportamento: in Apache 2.4.49 il corpo delle richieste non aveva nessun limite. Se un limite viene superato, Apache scarta la richiesta prima che arrivi a chi la elaborerebbe: 414 per la prima riga, 400 per gli header, 413 per il corpo. La prova: head -c 200000 /dev/zero produce 200000 byte a zero, che curl invia con POST come corpo della richiesta, leggendolo dallo standard input con --data-binary @-. -o /dev/null scarta la pagina e -w stampa solo il codice di risposta. Un POST da 200 KB prima era accettato, ora riceve 413; uno da 50 KB passa ancora. Il limite di 100 KB vale anche per il caricamento di file: un sito con upload lo alzerebbe solo nella cartella che li riceve.");
+  const H = YB - y0;
+  diffTerm(s, 0.6, y0, 7.8, H, [
+    ["c", "httpd.conf, righe 621-625, aggiunte in fondo al file (in verde)"],
+    ["+", "# CIS 10.1-10.4: limiti sulla dimensione delle richieste"],
+    ["+", "LimitRequestLine 8190"],
+    ["+", "LimitRequestFields 100"],
+    ["+", "LimitRequestFieldSize 8190"],
+    ["+", "LimitRequestBody 102400"],
+    ["c", "le prime tre hanno il valore predefinito: ora è esplicito"],
+    ["c", "LimitRequestBody era 0, nessun limite: è l'unica che cambia davvero"],
+    ["c", "se un limite è superato: 414 (prima riga), 400 (header), 413 (corpo)"],
+    "",
+    ["c", "prova: corpo di 200 KB inviato con POST"],
+    ["$", "head -c 200000 /dev/zero | curl -s --cacert client/root_ca.crt \\"],
+    ["o", "    --ssl-revoke-best-effort -X POST --data-binary @- \\"],
+    ["o", "    -o /dev/null -w '%{http_code}\\n' https://localhost:8443/index.html"],
+    ["o", "413", { color: C.accent3, bold: true }],
+  ], 11);
+  const y1 = esiti(s, 8.75, y0, 3.95, [["POST 200 KB", "200", "413"], ["POST 50 KB", "200", "200"]], { h1: "Prova", c1: 2.15 });
+  perche(s, 8.75, y1 + 0.15, 3.95, YB - y1 - 0.15, "Senza limite sul corpo un client può inviare gigabyte di dati: si esaurisce la memoria o si sfrutta un errore di un modulo che non si aspetta dati così grandi.", "Perché", 13);
 }
 
 // ---------------- Capitoli 11-12 ----------------
@@ -1176,7 +1372,7 @@ pres.addSection({ title: CAPSEC["11-12"] });
 {
   const s = content(CAPSEC["11-12"], "Capitoli 11-12 – SELinux e AppArmor",
     "SELinux e AppArmor sono meccanismi del sistema operativo che confinano un processo: anche se Apache venisse compromesso, potrebbe accedere solo ai file previsti dal suo profilo. Le sette raccomandazioni sono tutte di Level 2. docker info mostra le opzioni di sicurezza e il kernel: è quello della macchina virtuale WSL2 di Docker Desktop e c'è solo seccomp. Nel container, il file /sys/module/apparmor/parameters/enabled vale N, cioè AppArmor non attivo; in /proc/1/status Seccomp 2 indica il filtro seccomp attivo e CapEff le capabilities ridotte. I capitoli non sono quindi applicabili. Un confinamento analogo è dato dal container: namespace, filtro seccomp, capabilities ridotte, utente non root e cartelle in sola lettura. Su un server di produzione si applicherebbero i profili del CIS.");
-  txt(s, "Meccanismi del sistema operativo che confinano Apache: anche compromesso, accede solo ai file previsti dal suo profilo.", { x: 0.6, y: 1.25, w: 12.1, h: 0.6, fontSize: 15, color: C.accent5, italic: true, valign: "middle" });
+  sottotitolo(s, "SELinux e AppArmor sono meccanismi del sistema operativo che chiudono Apache in un profilo: anche se un attaccante lo compromette, può accedere solo ai file e alle risorse previste. Il CIS li propone come misure aggiuntive (Level 2), che Docker Desktop non mette a disposizione.");
   chip(s, 0.6, 1.95, 3.2, "7 non applicate (Level 2)", C.accent5, C.background1, 13);
   const data = [[head("CIS"), head("Raccomandazioni"), head("Esito")]];
   [["11.1-11.4", "SELinux attivo, in modalità enforcing, con il profilo di Apache"], ["12.1-12.3", "AppArmor attivo, con un profilo per Apache in modalità enforce"]].forEach(([c, r]) =>
