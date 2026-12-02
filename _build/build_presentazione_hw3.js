@@ -330,9 +330,70 @@ const CAPSEC = {
 const SECRIEP = "Riepilogo hardening";
 
 // etichetta del capitolo in alto a destra
+// descrizione generale di cosa chiede il CIS, mostrata sotto il titolo delle slide di approfondimento
+// (parafrasi del CIS Apache HTTP Server 2.4 Benchmark v2.4.0)
+const CISDESC = {
+  "Moduli di autenticazione non usati (2.1)":
+    "In Apache 2.4 i moduli authn_* gestiscono l'autenticazione (chi è l'utente) e i moduli authz_* l'autorizzazione (cosa può fare): il CIS 2.1 chiede di abilitare solo quelli che il sito usa davvero.",
+  "Status, autoindex e login Basic (2.4, 2.5, 2.9)":
+    "Il CIS chiede di disattivare mod_status, che pubblica statistiche in tempo reale sul server (2.4), mod_autoindex, che elenca i file delle cartelle senza index.html (2.5), e i moduli di login HTTP Basic e Digest (2.9).",
+  "Utente dedicato per Apache (3.1-3.3)":
+    "Il CIS chiede che i processi di Apache usino un utente e un gruppo dedicati, non root né utenti condivisi come daemon (3.1), con una shell non valida (3.2) e con l'account bloccato, senza una password utilizzabile (3.3).",
+  "File di Apache di proprietà di root (3.4-3.5)":
+    "Il CIS chiede che tutte le cartelle e i file del software Apache abbiano root come proprietario (3.4) e come gruppo (3.5); per il gruppo l'unica eccezione ammessa è la document root.",
+  "Opzioni e contenuti predefiniti (5.1-5.2, 5.4-5.6)":
+    "Il CIS chiede Options None sulla radice del file system (5.1) e sulla cartella del sito (5.2), e di rimuovere i contenuti di esempio: pagina di benvenuto e manuale (5.4), script CGI printenv (5.5) e test-cgi (5.6).",
+  "Metodi HTTP limitati (5.7)":
+    "Il CIS 5.7 chiede di accettare solo i metodi HTTP GET, HEAD, POST e OPTIONS e di rifiutare tutti gli altri, per esempio PUT e DELETE, con la direttiva <LimitExcept>.",
+  "TRACE e versioni vecchie di HTTP (5.8-5.9)":
+    "Il CIS chiede di disattivare il metodo TRACE con TraceEnable off (5.8) e di rifiutare con mod_rewrite le richieste che non usano HTTP/1.1, come HTTP/1.0 e precedenti (5.9).",
+  "File sensibili: .git, .svn ed estensioni (5.11-5.13)":
+    "Il CIS chiede di negare l'accesso a file e cartelle .git (5.11) e .svn (5.12), e di permettere solo le estensioni di file che fanno parte del sito, negando tutte le altre (5.13).",
+  "Richieste per indirizzo IP rifiutate (5.14-5.15)":
+    "Il CIS chiede di rifiutare le richieste che usano l'indirizzo IP del server invece del nome del sito (5.14) e di indicare nella direttiva Listen un indirizzo IP preciso, mai solo la porta o 0.0.0.0 (5.15).",
+  "Header di sicurezza (5.16-5.18)":
+    "Il CIS chiede tre header di risposta: uno che vieti ad altri siti di incorporare le pagine in un frame (5.16), Referrer-Policy (5.17) e Permissions-Policy, che limita funzioni del browser come posizione e fotocamera (5.18).",
+  "Log di Apache: livello e formato (6.1, 6.3)":
+    "Il CIS chiede un log degli errori con livello notice per i moduli e info per il core, così da registrare anche i file non trovati (6.1), e un log degli accessi completo, con Referer e User-Agent (6.3).",
+  "Rotazione dei log (6.4)":
+    "Il CIS 6.4 chiede spazio su disco sufficiente per i log e una rotazione che li conservi per almeno 13 settimane (3 mesi), se non si usa un server di log centrale.",
+  "Protocolli e cifrari (7.4, 7.5, 7.8, 7.12)":
+    "Il CIS chiede di accettare solo TLS 1.2 e 1.3 (7.4), di escludere i cifrari deboli e far scegliere il cifrario al server (7.5), di escludere 3DES e IDEA (7.8) e di ammettere solo cifrari con forward secrecy, ECDHE o DHE (7.12).",
+  "HTTPS ovunque: redirect e HSTS (7.9, 7.11)":
+    "Il CIS chiede di servire tutto il sito in HTTPS, con un redirect da HTTP a HTTPS (7.9), e di inviare l'header Strict-Transport-Security (HSTS), che dice al browser di usare solo HTTPS (7.11).",
+  "Chiave privata: dal bind mount al volume (7.3)":
+    "Il CIS 7.3 chiede di proteggere la chiave privata del server: in un file separato dal certificato, con proprietario root:root e permessi 0400, cioè leggibile solo da root.",
+  "Versione del server nascosta (8.1)":
+    "Il CIS 8.1 chiede di impostare ServerTokens a Prod: l'header Server deve dire solo \"Apache\", senza versione né moduli installati.",
+  "Timeout ridotto (9.1)":
+    "Il CIS 9.1 chiede di impostare la direttiva Timeout, cioè il tempo massimo per cui Apache attende un client, a 10 secondi o meno.",
+  "Limiti sulle richieste (10.1-10.4)":
+    "Il CIS chiede di limitare le richieste: prima riga fino a 8190 byte (10.1), al massimo 100 header (10.2), ogni header fino a 8190 byte (10.3) e corpo fino a 102400 byte, cioè 100 KB (10.4). Nessun limite può valere 0.",
+};
+// sposta in basso il contenuto di una slide per lasciare spazio alla descrizione del CIS:
+// tutto ciò che parte da y >= 1.45 viene rimappato da [1.5, 6.65] a [1.85, 6.65]
+const Y0 = 1.5, Y1 = 1.85, YB = 6.65, KY = (YB - Y1) / (YB - Y0);
+function abbassa(s) {
+  const mappa = (o) => {
+    if (!o || typeof o.y !== "number" || o.y < 1.45) return o;
+    const r = { ...o, y: Y1 + (o.y - Y0) * KY };
+    if (typeof o.h === "number") r.h = o.h * KY;
+    if (o.rowH) r.rowH = Array.isArray(o.rowH) ? o.rowH.map((v) => v * KY) : o.rowH * KY;
+    return r;
+  };
+  for (const m of ["addText", "addShape", "addTable"]) { const f = s[m].bind(s); s[m] = (a, o) => f(a, mappa(o)); }
+  const fi = s.addImage.bind(s); s.addImage = (o) => fi(mappa(o));
+}
 function capSlide(cap, title, notes) {
-  const s = content(CAPSEC[cap], title, notes);
+  const desc = CISDESC[title];
+  const s = content(CAPSEC[cap], title, desc ? "Cosa chiede il CIS. " + desc + " " + notes : notes);
   chip(s, 10.6, 0.14, 2.1, (cap.includes("-") ? "Capitoli " : "Capitolo ") + cap, C.accent2, C.text2, 13);
+  if (desc) {
+    // casella sotto il titolo: cosa chiede il CIS per i punti della slide
+    s.addShape(pres.shapes.RECTANGLE, { x: 0.6, y: 1.24, w: 0.07, h: 0.48, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: id("barra") });
+    txt(s, desc, { x: 0.82, y: 1.2, w: 11.88, h: 0.56, fontSize: 13, color: C.text1, valign: "middle" });
+    abbassa(s);
+  }
   return s;
 }
 // riquadro "Perché" con barra colorata
@@ -476,26 +537,88 @@ riepilogoCap("2", "Capitolo 2 – Ridurre i moduli",
     ["2.9", "Basic e Digest disabilitati", "mod", "auth_basic era caricato: disattivato"],
   ]);
 {
-  const s = capSlide("2", "Moduli disattivati (2.1, 2.4, 2.5, 2.9)",
-    "Abbiamo commentato le righe LoadModule dei moduli non necessari in httpd.conf. Il sito non usa autenticazione, quindi dei moduli di autenticazione resta solo authz_core, che fornisce le direttive Require usate per i permessi. mod_status rivela le richieste in corso e gli indirizzi dei client; mod_autoindex elencherebbe i file delle cartelle senza index.html; l'autenticazione Basic manda le credenziali solo codificate in Base64. Sono stati aggiunti solo i moduli richiesti: ssl e la cache delle sessioni per HTTPS, rewrite per il capitolo 5. In totale i moduli attivi passano da 22 a 17.");
-  const rows = [
-    ["authn_file · authn_core", "2.1", "il sito non usa autenticazione"],
-    ["authz_host · authz_groupfile · authz_user", "2.1", "resta solo authz_core, che fornisce Require"],
-    ["status", "2.4", "/server-status rivela richieste, URL e IP dei client"],
-    ["autoindex", "2.5", "elenca i file delle cartelle senza index.html"],
-    ["auth_basic", "2.9", "credenziali solo in Base64, leggibili da chi intercetta"],
+  const s = capSlide("2", "Moduli di autenticazione non usati (2.1)",
+    "CIS 2.1: caricare solo i moduli di autenticazione e autorizzazione che servono. In httpd.conf di fabbrica erano caricati sei moduli authn e authz. Il sito non ha login: nella configurazione non c'è nessuna direttiva Auth, né Require user, group o ip. Per disattivare un modulo si mette il cancelletto davanti alla sua riga LoadModule: la riga resta nel file, ma Apache la ignora, quindi si può riattivare togliendo il cancelletto. Riga 69, authn_file: legge utenti e password da un file. Riga 74, authn_core: la base comune dell'autenticazione, con le direttive AuthType e AuthName. Riga 75, authz_host: permessi in base all'indirizzo IP o al nome del client. Riga 76, authz_groupfile: permessi per gruppi di utenti letti da un file. Riga 77, authz_user: permessi per singoli utenti autenticati. Resta attivo solo authz_core, alla riga 81, perché fornisce Require all granted e Require all denied, che usiamo per i permessi nel capitolo 5.");
+  const K = C.accent6, V = C.accent3, R = C.accent4;
+  const diff = (riga, desc, mod) => [
+    [{ text: `# riga ${riga}: ${desc}`, color: K }],
+    [{ text: `- LoadModule ${mod}_module modules/mod_${mod}.so`, color: R }],
+    [{ text: `+ #LoadModule ${mod}_module modules/mod_${mod}.so`, color: V }],
   ];
-  const data = [[head("Modulo disattivato"), head("CIS"), head("Perché")]];
-  rows.forEach(([m, c, p]) => data.push([cell(m, { fontFace: MONO, fontSize: 12, color: C.accent4, bold: true }), cell(c, { bold: true, color: C.text2, align: "center" }), cell(p)]));
-  s.addTable(data, tableOpts(0.6, 1.5, 8.2, [3.3, 0.7, 4.2], 0.62));
-  term(s, 0.6, 5.45, 8.2, 1.2, [
-    [{ text: "# httpd.conf: la riga resta, commentata", color: C.accent6 }],
-    [{ text: "#LoadModule status_module modules/mod_status.so", color: C.accent2 }],
-  ], { size: 13 });
-  card(s, 9.2, 1.5, 3.5, 2.35, { fill: C.text2 });
-  txt(s, "22 → 17", { x: 9.45, y: 1.7, w: 3.0, h: 0.8, fontSize: 38, bold: true, color: C.accent2, fontFace: THEME.headFontFace });
-  txt(s, "moduli caricati: 8 tolti, 3 aggiunti (ssl, socache_shmcb, rewrite)", { x: 9.45, y: 2.55, w: 3.0, h: 1.1, fontSize: 14, color: C.background1 });
-  perche(s, 9.2, 4.1, 3.5, 2.55, "Dopo la modifica, tra i moduli controllati dal CIS restano solo authz_core e log_config. httpd -t → Syntax OK, il sito risponde 200.", "Verifica");
+  term(s, 0.6, 1.5, 7.8, 5.15, [
+    [{ text: "# httpd.conf: # davanti alla riga LoadModule = modulo disattivato", color: K }],
+    [{ text: "# (in rosso la riga di fabbrica, in verde quella nuova)", color: K }],
+    ...diff(69, "authn_file, utenti e password letti da un file", "authn_file"),
+    ...diff(74, "authn_core, base dell'autenticazione (AuthType, AuthName)", "authn_core"),
+    ...diff(75, "authz_host, permessi in base a IP o nome del client", "authz_host"),
+    ...diff(76, "authz_groupfile, permessi per gruppi letti da un file", "authz_groupfile"),
+    ...diff(77, "authz_user, permessi per singoli utenti autenticati", "authz_user"),
+    "",
+    [{ text: "# riga 81: resta attivo, fornisce Require all granted / denied", color: K }],
+    "LoadModule authz_core_module modules/mod_authz_core.so",
+  ], { size: 11 });
+  card(s, 8.75, 1.5, 3.95, 1.55, { fill: C.text2 });
+  txt(s, "6 → 1", { x: 9.0, y: 1.6, w: 3.5, h: 0.75, fontSize: 36, bold: true, color: C.accent2, fontFace: THEME.headFontFace });
+  txt(s, "moduli authn_* e authz_* caricati", { x: 9.0, y: 2.38, w: 3.5, h: 0.5, fontSize: 14, color: C.background1 });
+  perche(s, 8.75, 3.25, 3.95, 1.55, "fornisce Require all granted / denied, usato per i permessi nel capitolo 5", "Resta authz_core", 13);
+  perche(s, 8.75, 5.0, 3.95, 1.65, "Il sito non ha login: nessuna direttiva Auth*, né Require user, group o ip. Un modulo non usato è solo codice in più da attaccare.", "Perché", 13);
+}
+{
+  const s = capSlide("2", "Status, autoindex e login Basic (2.4, 2.5, 2.9)",
+    "Le altre tre raccomandazioni del capitolo 2 non soddisfatte, sempre in httpd.conf e sempre mettendo il cancelletto davanti alla riga LoadModule. Riga 85, CIS 2.9: auth_basic, l'autenticazione Basic, che manda nome utente e password solo codificati in Base64, quindi leggibili da chi intercetta il traffico. Il CIS chiede di disattivare anche Digest, che usa MD5, ma alla riga 87 era già commentato di fabbrica. Riga 178, CIS 2.4: mod_status, che pubblica la pagina /server-status con le richieste in corso, gli URL e gli indirizzi IP dei client. Riga 179, CIS 2.5: mod_autoindex, che nelle cartelle senza index.html mostra l'elenco di tutti i file, compresi backup e configurazioni dimenticati.");
+  const K = C.accent6, V = C.accent3, R = C.accent4;
+  term(s, 0.6, 1.5, 7.8, 5.15, [
+    [{ text: "# httpd.conf: # davanti alla riga LoadModule = modulo disattivato", color: K }],
+    [{ text: "# (in rosso la riga di fabbrica, in verde quella nuova)", color: K }],
+    "",
+    [{ text: "# riga 85: auth_basic, login con utente e password (2.9)", color: K }],
+    [{ text: "- LoadModule auth_basic_module modules/mod_auth_basic.so", color: R }],
+    [{ text: "+ #LoadModule auth_basic_module modules/mod_auth_basic.so", color: V }],
+    [{ text: "# riga 87: auth_digest (2.9), già commentato di fabbrica", color: K }],
+    "#LoadModule auth_digest_module modules/mod_auth_digest.so",
+    "",
+    [{ text: "# riga 178: status, la pagina /server-status (2.4)", color: K }],
+    [{ text: "- LoadModule status_module modules/mod_status.so", color: R }],
+    [{ text: "+ #LoadModule status_module modules/mod_status.so", color: V }],
+    "",
+    [{ text: "# riga 179: autoindex, l'elenco dei file di una cartella (2.5)", color: K }],
+    [{ text: "- LoadModule autoindex_module modules/mod_autoindex.so", color: R }],
+    [{ text: "+ #LoadModule autoindex_module modules/mod_autoindex.so", color: V }],
+  ], { size: 12 });
+  const motivi = [
+    ["2.9 · Basic e Digest", "Basic manda utente e password solo in Base64: chi intercetta li legge. Digest usa MD5, ormai debole."],
+    ["2.4 · mod_status", "/server-status mostra le richieste in corso, gli URL e gli indirizzi IP dei client."],
+    ["2.5 · mod_autoindex", "In una cartella senza index.html elenca tutti i file: backup e configurazioni diventano visibili."],
+  ];
+  motivi.forEach(([t, b], i) => perche(s, 8.75, 1.5 + i * 1.75, 3.95, 1.6, b, t, 13));
+}
+{
+  const s = capSlide("2", "Verifica del capitolo 2",
+    "La verifica proposta dal CIS: httpd -M elenca i moduli caricati, e grep tiene solo quelli che il capitolo 2 controlla. Con la configurazione di fabbrica il comando restituiva dieci moduli: in rosso quelli che abbiamo disattivato. Dopo le modifiche ne restano due, authz_core e log_config, che devono restare attivi: il primo fornisce Require, il secondo i log richiesti dal CIS 2.2. httpd -t conferma che la configurazione è ancora valida. In totale le righe LoadModule attive in httpd.conf passano da 22 a 17: otto commentate in questo capitolo e tre riattivate per altri motivi, cioè socache_shmcb e ssl per HTTPS e rewrite per il capitolo 5.");
+  const K = C.accent6, V = C.accent3, R = C.accent4;
+  term(s, 0.6, 1.5, 12.1, 0.95, [
+    [{ text: "# verifica del CIS: moduli caricati, filtrati sui nomi che il capitolo 2 controlla", color: K }],
+    [{ text: "$ ", color: C.accent2 }, { text: "docker exec apache-hw3 httpd -M 2>/dev/null | grep -E 'auth|ldap|log_config|dav|status|autoindex|proxy|userdir|info'" }],
+  ], { size: 11.5 });
+  chip(s, 0.6, 2.7, 3.9, "Prima: 10 moduli", C.accent4);
+  chip(s, 4.75, 2.7, 3.9, "Dopo: 2 moduli", C.accent3);
+  const prima = ["authn_file", "authn_core", "authz_host", "authz_groupfile", "authz_user", "authz_core", "auth_basic", "log_config", "status", "autoindex"];
+  term(s, 0.6, 3.2, 3.9, 3.45, prima.map((m) => [{ text: ` ${m}_module (shared)`, color: (m === "authz_core" || m === "log_config") ? C.background1 : R }]), { size: 11.5 });
+  term(s, 4.75, 3.2, 3.9, 3.45, [
+    [{ text: " authz_core_module (shared)", color: V }],
+    [{ text: " log_config_module (shared)", color: V }],
+    "",
+    [{ text: "# la configurazione è valida", color: K }],
+    [{ text: "$ ", color: C.accent2 }, { text: "docker exec apache-hw3 httpd -t" }],
+    [{ text: "Syntax OK", color: V, bold: true }],
+  ], { size: 11.5 });
+  card(s, 8.9, 2.7, 3.8, 3.95, { fill: C.text2 });
+  txt(s, "22 → 17", { x: 9.15, y: 2.85, w: 3.3, h: 0.8, fontSize: 38, bold: true, color: C.accent2, fontFace: THEME.headFontFace });
+  txt(s, "righe LoadModule attive in httpd.conf", { x: 9.15, y: 3.65, w: 3.3, h: 0.5, fontSize: 14, color: C.background1 });
+  txt(s, [
+    { text: "− 8 ", options: { bold: true, color: C.accent4 } }, { text: "commentate in questo capitolo", options: { breakLine: true } },
+    { text: "+ 3 ", options: { bold: true, color: C.accent3 } }, { text: "riattivate: socache_shmcb (riga 94) e ssl (riga 161) per HTTPS, rewrite (riga 199) per il capitolo 5" },
+  ], { x: 9.15, y: 4.3, w: 3.3, h: 2.2, fontSize: 13, color: C.background1, paraSpaceAfter: 8 });
 }
 
 // ---------------- Capitolo 3 ----------------
@@ -976,7 +1099,7 @@ riepilogoCap("7", "Capitolo 7 – Configurazione SSL/TLS",
     [{ text: "  - apache-hw3-key:/usr/local/apache2/private:ro", color: V }],
     [{ text: "# httpd-ssl.conf: nuovo percorso della chiave", color: K }],
     [{ text: "SSLCertificateKeyFile \"/usr/local/apache2/private/server.key\"", color: V }],
-  ], { size: 11 });
+  ], { size: 10.5 });
 }
 
 // ---------------- Capitolo 8 ----------------
